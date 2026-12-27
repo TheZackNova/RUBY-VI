@@ -289,6 +289,8 @@ function viewerShellHtml() {
 }
 
 function applyViewerMode(root) {
+    // Giao diện bảng được áp sau khi module này nạp và có thể đổi giữa chừng, nên đọc lại mỗi lần vẽ
+    if (!state.modeChosen) state.mode = loadSavedViewerMode();
     root.setAttribute('data-mode', state.mode);
     const modeBtn = root.querySelector('.rv-mode');
     if (modeBtn) {
@@ -317,6 +319,7 @@ function onViewerClick(e) {
     }
     if (btn.classList.contains('rv-mode')) {
         state.mode = state.mode === 'dark' ? 'light' : 'dark';
+        state.modeChosen = true;
         saveViewerMode(state.mode);
         applyViewerMode(root);
         return;
@@ -1209,7 +1212,10 @@ export function initArchive() {
     if (initialized) return;
     initialized = true;
 
-    state.mode = loadSavedViewerMode();
+    window.addEventListener('ruby:ui-changed', () => setTimeout(() => { // chờ applyTheme() đổi class của body xong
+        const root = document.getElementById(VIEWER_ROOT_ID);
+        if (root?.dataset.archiveBuilt) applyViewerMode(root);
+    }));
     state.dirty = true;
 
     unified.onStatusChange(() => {

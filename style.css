@@ -821,7 +821,7 @@
     color: var(--ra-text) !important;
     box-shadow: inset 0 1px 2px rgba(30, 28, 24, .04);
 }
-#ra_panel .status-box * { color: var(--ra-text) !important; }
+#ra_panel .status-box *:not(:where([style*="color:#fff"])) { color: var(--ra-text) !important; }
 #ra_panel .status-ok { color: #1E6B33 !important; }
 #ra_panel .status-warn { color: var(--ra-amber) !important; }
 #ra_panel .status-err { color: var(--ra-brand-deep) !important; }
@@ -1246,7 +1246,7 @@
 
 /* ---------- 表单内颜色兜底（面板 JS 大量内联色值，需显式覆盖） ---------- */
 #ra_panel .form-body { color: var(--ra-text) !important; }
-#ra_panel .form-body * { color: var(--ra-text) !important; }
+#ra_panel .form-body *:not(:where(#ra_archive_view, #ra_archive_view *, .form-header, .form-header *, [style*="color:#fff"])) { color: var(--ra-text) !important; }
 #ra_panel .form-body .status-ok { color: #1E6B33 !important; }
 #ra_panel .form-body .status-warn { color: var(--ra-amber) !important; }
 #ra_panel .form-body .status-err { color: var(--ra-brand-deep) !important; }
@@ -1388,7 +1388,7 @@ body.ruby-dark #ra_panel .form-body .status-ok { color: #6FDC8F !important; }
 body.ruby-dark #ra_panel .form-body .status-warn { color: #E8B86A !important; }
 body.ruby-dark #ra_panel .form-body .status-err { color: #FF8080 !important; }
 body.ruby-dark #ra_panel .form-body { color: var(--ra-text) !important; }
-body.ruby-dark #ra_panel .form-body * { color: var(--ra-text) !important; }
+body.ruby-dark #ra_panel .form-body *:not(:where(#ra_archive_view, #ra_archive_view *, .form-header, .form-header *, [style*="color:#fff"])) { color: var(--ra-text) !important; }
 body.ruby-dark #ra_panel .form-body .btn { color: #fff !important; }
 body.ruby-dark #ra_panel .form-body .btn.outline { color: var(--ra-text) !important; }
 body.ruby-dark #ra_panel .form-body .custom-tag { color: #fff !important; }
@@ -1403,7 +1403,7 @@ body.ruby-dark #ra_panel .cycle-marker .marker-label { color: var(--ra-text); ba
 body.ruby-dark #ra_panel .cycle-marker .marker-floor { background: #14231A; border-color: #2F7D3C; color: #7FD292; }
 body.ruby-dark #ra_panel .task-delete-btn:hover { background: var(--ra-brand-soft); border-color: #5A3A42; }
 body.ruby-dark #ra_panel .task-card.collapsed .task-card-header { border-bottom: none; }
-body.ruby-dark #ra_panel .sub-tab.active { background: var(--ra-surface); }
+body.ruby-dark #ra_panel .sub-tab.active { background: var(--ra-surface); color: #7FD292; }
 
 /* Agent 控制区：使用面板主题令牌，可独立挂载在任意面板容器中 */
 .ra-agent-panel {
@@ -2654,3 +2654,35 @@ body.ruby-dark #ra_cycle_timeline .marker-dot.director {
 #ra_archive_qr_bar .ra-qr-dot[data-state="protected"] { background: #d4a65a !important; }
 #ra_archive_qr_bar .ra-qr-dot[data-state="error"] { background: #e74c3c !important; }
 #ra_archive_qr_bar .ra-qr-dot[data-state="disabled"] { background: #7f858d !important; }
+
+/* ==================================================================
+   Nền và chữ của các ô ghi chú: một bộ biến cho hai chế độ sáng/tối.
+   Không ghi cứng màu nền sáng trong panel.js, vì chữ ở chế độ tối luôn là màu sáng.
+   ================================================================== */
+#ra_panel {
+    --ra-tone-info: #EEF3FA;
+    --ra-tone-info-text: #1E4B8E;
+    --ra-tone-ok: #E8F4E8;
+    --ra-tone-warn: #FFF3D6;
+    --ra-tone-warn-text: #7A4A12;
+    --ra-tone-danger: #FDF3F4;
+    --ra-tone-danger-text: #B01932;
+    --ra-tone-plain: #F2F1EA;
+}
+body.ruby-dark #ra_panel {
+    --ra-tone-info: #1B2437;
+    --ra-tone-info-text: #8DB4EC;
+    --ra-tone-ok: #1C2B1E;
+    --ra-tone-warn: #2E2717;
+    --ra-tone-warn-text: #E8B86A;
+    --ra-tone-danger: #2C1A1F;
+    --ra-tone-danger-text: #F08A9B;
+    --ra-tone-plain: #262B33;
+}
+/* "#ra_panel * { color: inherit }" mạnh hơn luật theo class, nên các nút nền đậm phải ghi rõ màu chữ */
+#ra_panel .scheme-tabs .scheme-name { color: var(--ra-ink-text) !important; }
+#ra_panel .form-header, #ra_panel .form-header *:not(:where(.btn, .btn *)) { color: var(--ra-ink-text) !important; }
+#ra_panel .form-header .btn.outline { color: var(--ra-text) !important; }
+#ra_panel #ra_director_flip:not(.director-enter) { color: var(--ra-text); background: var(--ra-panel); border-color: var(--ra-border-strong); }
+#ra_panel .ra-agent-panel .agent-mode-switch button.active,
+#ra_panel .ra-agent-panel .agent-button-stop { color: #fff !important; }

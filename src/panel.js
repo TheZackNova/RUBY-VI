@@ -310,13 +310,13 @@ function buildShellHtml() {
                         <div class="form-body">
                             <div style="margin-bottom:6px;display:flex;gap:16px;flex-wrap:wrap;">
                                 <label class="inline" style="cursor:pointer;" title="Chỉ phân tích bằng tay: khi bật, cả hai luồng tự cập nhật theo chu kỳ/đạo diễn đều tạm dừng — phản hồi AI mới không còn tự kích hoạt phân tích, chạy tay đi theo luồng riêng (dấu đọc riêng, không tính vào thống kê đạo diễn). Khi tắt, lịch tự động chạy tiếp từ hiện tại (không chạy bù phần đã dừng), chạy tay quay về chế độ bổ sung (dùng chung tiến độ đọc với luồng tự động)">
-                                    <input type="checkbox" id="ra_pure_manual"> <span style="font-size:12px;color:#888;">Chỉ phân tích bằng tay</span>
+                                    <input type="checkbox" id="ra_pure_manual"> <span style="font-size:12px;color:var(--ra-text-3);">Chỉ phân tích bằng tay</span>
                                 </label>
                                 <label class="inline" style="cursor:pointer;" title="Bỏ qua tầng mới nhất: khi RUBY đọc, phản hồi AI mới nhất (và tin nhắn bạn nhập sau đó) không được đọc cũng không được tính. Tầng mới nhất bị cắt/lỗi sẽ không bị coi là đã phân tích, để dành cho lần sau, tránh tầng hỏng làm bẩn kết quả">
-                                    <input type="checkbox" id="ra_ignore_latest"> <span style="font-size:12px;color:#888;">Bỏ qua tầng mới nhất</span>
+                                    <input type="checkbox" id="ra_ignore_latest"> <span style="font-size:12px;color:var(--ra-text-3);">Bỏ qua tầng mới nhất</span>
                                 </label>
                                 <span class="inline" title="Vị trí hiển thị: bóng nổi = quả bóng tròn nổi trên màn hình (kéo được); thanh QR = hiện một nút RUBY ở vùng trả lời nhanh phía trên ô nhập (chấm trạng thái + mở bảng, bóng nổi tự ẩn)">
-                                    <span style="font-size:12px;color:#888;">Vị trí hiển thị</span>
+                                    <span style="font-size:12px;color:var(--ra-text-3);">Vị trí hiển thị</span>
                                     <span class="ra-seg" id="ra_entry_mode_seg" role="group" aria-label="Vị trí hiển thị">
                                         <button type="button" class="ra-seg-btn" data-mode="orb">Bóng nổi</button>
                                         <button type="button" class="ra-seg-btn" data-mode="qrbar">Thanh QR</button>
@@ -327,11 +327,11 @@ function buildShellHtml() {
                             <div id="ra_manual_buttons" style="display:flex;flex-wrap:wrap;gap:10px;"><span>Đang tải...</span></div>
                             <div style="margin-top:12px;padding:8px 10px;border:1.5px dashed #C41E3A;border-radius:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                                 <button id="ra_director_reset" class="btn red small">🧹 Xoá kế hoạch đạo diễn và xếp lại</button>
-                                <span style="font-size:12px;color:#888;">Công cụ gỡ lỗi — huỷ kế hoạch đạo diễn hiện tại (mọi nhiệm vụ chờ đều bị huỷ) và để đạo diễn lập lại ngay theo chính văn hiện tại. Dùng khi đạo diễn bị kẹt, kế hoạch bất thường, nhiệm vụ không kích hoạt</span>
+                                <span style="font-size:12px;color:var(--ra-text-3);">Công cụ gỡ lỗi — huỷ kế hoạch đạo diễn hiện tại (mọi nhiệm vụ chờ đều bị huỷ) và để đạo diễn lập lại ngay theo chính văn hiện tại. Dùng khi đạo diễn bị kẹt, kế hoạch bất thường, nhiệm vụ không kích hoạt</span>
                             </div>
                             <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                                 <button id="ra_restore_snapshot" class="btn outline small" title="Khôi phục nội dung có trước khi nhiệm vụ phân tích gần nhất ghi vào mục đầu ra — dùng khi phân tích lỗi ghi đè lên kết quả tốt">⏪ Khôi phục bản chụp trước</button>
-                                <span id="ra_restore_snapshot_info" style="font-size:12px;color:#888;"></span>
+                                <span id="ra_restore_snapshot_info" style="font-size:12px;color:var(--ra-text-3);"></span>
                             </div>
                             <div class="tip">Bấm nút để buộc chạy nhiệm vụ phân tích tương ứng, không bị giới hạn theo tầng; chạy tay không làm gián đoạn chu kỳ tự động chạy nền.</div>
                         </div>
@@ -410,7 +410,7 @@ function buildShellHtml() {
                                         <input type="checkbox" id="ra_dir_api_enabled"> 🎬 API đạo diễn riêng
                                     </label>
                                     <span class="director-help" data-help="Đạo diễn là khâu cần mô hình thông minh nhất trong hệ thống — phải hiểu hướng đi của cốt truyện, cân nhắc ưu tiên nhiệm vụ, sắp nhịp kích hoạt. Nhiệm vụ phân tích dùng mô hình rẻ và nhanh vẫn ổn, còn đạo diễn nên đổi sang mô hình suy luận mạnh hơn, chất lượng xếp lịch sẽ tăng rõ. Tích vào thì mặc định chép địa chỉ và khoá của API RUBY hiện tại, chỉ cần chọn lại mô hình; khi cần cũng sửa được địa chỉ/khoá. Cách truyền (streaming hay không) theo hoàn toàn cài đặt API cơ bản của RUBY.">?</span>
-                                    <span id="ra_dir_api_hint" class="hidden" style="font-size:11px;color:#C41E3A;font-weight:700;">⚠ Chế độ đạo diễn đang bật — nên cấu hình API đạo diễn riêng và chọn mô hình mạnh hơn</span>
+                                    <span id="ra_dir_api_hint" class="hidden" style="font-size:11px;color:var(--ra-tone-danger-text);font-weight:700;">⚠ Chế độ đạo diễn đang bật — nên cấu hình API đạo diễn riêng và chọn mô hình mạnh hơn</span>
                                 </div>
                                 <div id="ra_dir_api_fields" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
                                     <div class="form-row" style="margin:0;">
@@ -523,7 +523,7 @@ function buildShellHtml() {
                                     <button id="ra_add_tag_btn" class="btn green small">➕ Thêm</button>
                                 </span>
                             </div>
-                            <div id="ra_tags_list" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;padding:10px;background:#f8f8f5;border:1px solid #999;border-radius:3px;margin-top:10px;"></div>
+                            <div id="ra_tags_list" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;padding:10px;background:var(--ra-tone-plain);border:1px solid var(--ra-border-strong);border-radius:3px;margin-top:10px;"></div>
                             <div class="tip">Thẻ chính văn có sẵn: game, content, maintext, text, body, message. Gặp khối &lt;game&gt; đầy đủ thì ưu tiên chỉ lấy chính văn trong khối, không cần thêm tay; các trường hợp khác thì thẻ tuỳ chỉnh được ưu tiên hơn thẻ mặc định. Thêm xong phải bấm “Lưu thẻ” mới có hiệu lực.</div>
                         </div>
                     </div>
@@ -596,7 +596,7 @@ function buildShellHtml() {
                                 <strong>📖 Thứ tự ưu tiên đọc:</strong> Ưu tiên đọc bản mới nhất từ <u>worldbook trò chuyện</u>, không có thì quay về <u>worldbook nhân vật</u> để đọc bản gốc.
                             </div>
                             <div id="ra_ref_pool_list"></div>
-                            <div style="display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed #999;">
+                            <div style="display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--ra-border-strong);">
                                 <button id="ra_scan_refs_btn" class="btn green">🔍 Quét worldbook nhân vật</button>
                                 <button id="ra_refs_save" class="btn blue">💾 Lưu kho tham khảo</button>
                             </div>
@@ -608,7 +608,7 @@ function buildShellHtml() {
                             <div class="status-box">
                                 <div><code>{{recentMessages}}</code> → Mỗi nhiệm vụ tự ghi tầng đã đọc, lần sau chỉ đọc tầng mới chưa đọc (kể cả chính văn bị ẩn), mỗi lần tối đa 20 tầng; chính văn mỗi lần mặc định tối đa <strong>200.000 ký tự</strong> (tích “♾️ Không giới hạn ký tự” cạnh tiêu đề trang “Nguồn tóm tắt” để tắt), phần vượt bị cắt bỏ ở cuối</div>
                                 <div><code>{{CHAR_NAME}}</code> → Tên nhân vật cấu hình ở trên</div>
-                                <div style="margin-top:8px;color:#333;">Biến đầu ra của nhiệm vụ: {{task_ID-nhiệm-vụ_Output}} (ví dụ {{task_1_Output}})</div>
+                                <div style="margin-top:8px;color:var(--ra-text);">Biến đầu ra của nhiệm vụ: {{task_ID-nhiệm-vụ_Output}} (ví dụ {{task_1_Output}})</div>
                             </div>
                             <div class="tip" style="margin-top:8px;">
                                 💡 <strong>Cơ chế đọc phần mới</strong>: mỗi nhiệm vụ phân tích giữ “dấu đọc” riêng (lưu trong metadata trò chuyện).<br>
@@ -757,7 +757,7 @@ function buildShellHtml() {
                     <div class="form-section">
                         <div class="form-header blue">■ Nhập/xuất mẫu cấu hình</div>
                         <div class="form-body">
-                            <div class="tip" style="margin-top:0;margin-bottom:16px;background:#e8f4e8;border-left-color:#2C5530;">
+                            <div class="tip" style="margin-top:0;margin-bottom:16px;background:var(--ra-tone-ok);border-left-color:#2C5530;">
                                 📦 <strong>Cắm vào là chạy</strong>: xuất <strong>toàn bộ phương án</strong> thành tệp mẫu, nhập nhanh để dùng lại ở nhân vật hoặc môi trường khác.<br><br>
                                 Nội dung xuất gồm: mọi phương án (kèm kho tham khảo/nhiệm vụ mở đầu/nhiệm vụ phân tích), thẻ chính văn tuỳ chỉnh, cài đặt jailbreak, dấu phương án đang kích hoạt.<br>
                                 <strong>Không gồm</strong>: khoá API và mọi thông tin nhạy cảm.
@@ -783,7 +783,7 @@ function buildShellHtml() {
                     </div>
                     <div class="form-section">
                         <div class="form-header blue">■ Thông tin mẫu</div>
-                        <div class="form-body"><div id="ra_template_info" class="status-box"><span style="color:#666;">Chưa nạp mẫu</span></div></div>
+                        <div class="form-body"><div id="ra_template_info" class="status-box"><span style="color:var(--ra-text-2);">Chưa nạp mẫu</span></div></div>
                     </div>
                 </div>
 
@@ -797,7 +797,7 @@ function buildShellHtml() {
                                 • Từ khoá: Lan_core → tên biến: coreContent<br>
                                 • Từ khoá: Chỉ dẫn thẩm mỹ → tên biến: aesthetics<br><br>
                                 Rồi viết trong prompt:<br>
-                                <code style="display:block;margin-top:8px;padding:8px;background:#e8e8e0;">Nhân vật tham khảo: {{coreContent}}<br>Chuẩn thẩm mỹ: {{aesthetics}}</code>
+                                <code style="display:block;margin-top:8px;padding:8px;background:var(--ra-tone-plain);">Nhân vật tham khảo: {{coreContent}}<br>Chuẩn thẩm mỹ: {{aesthetics}}</code>
                             </div>
                         </div>
                     </div>
@@ -1193,15 +1193,15 @@ async function renderStatus(layer, source) {
             : '<span class="status-warn">🟡 Chờ: cấu hình chưa gắn thẻ nhân vật — lưu thay đổi sẽ tự ghi vào thẻ hiện tại, hoặc sang trang “Gắn nhân vật” để gắn ngay</span>');
 
     const bookLine = chatBook
-        ? `<span style="font-size:12px;color:#666;">📚 Worldbook trò chuyện RUBY đang gắn: </span><a class="status-ok ra-chat-book-link" style="font-size:12px;cursor:pointer;text-decoration:underline;">${h(chatBook)}</a>`
+        ? `<span style="font-size:12px;color:var(--ra-text-2);">📚 Worldbook trò chuyện RUBY đang gắn: </span><a class="status-ok ra-chat-book-link" style="font-size:12px;cursor:pointer;text-decoration:underline;">${h(chatBook)}</a>`
         : (runnable
-            ? `<span style="font-size:12px;color:#666;">📚 Worldbook trò chuyện RUBY đang gắn: </span><span class="status-warn" style="font-size:12px;">Chưa gắn</span>`
-            : `<span style="font-size:12px;color:#999;">📚 Worldbook trò chuyện RUBY đang gắn: </span><span style="font-size:12px;color:#999;">Không có nhiệm vụ bật, sẽ không tạo</span>`);
+            ? `<span style="font-size:12px;color:var(--ra-text-2);">📚 Worldbook trò chuyện RUBY đang gắn: </span><span class="status-warn" style="font-size:12px;">Chưa gắn</span>`
+            : `<span style="font-size:12px;color:var(--ra-text-3);">📚 Worldbook trò chuyện RUBY đang gắn: </span><span style="font-size:12px;color:var(--ra-text-3);">Không có nhiệm vụ bật, sẽ không tạo</span>`);
 
     el.innerHTML = `
         <span class="status-ok">✓ Hệ thống sẵn sàng</span> (tầng cấu hình: ${layerText} · ${h(identity.name)})<br>
-        ${engineLine}${es.running ? ' · <span style="color:#1E4B8E;">⚙️ Đang chạy phân tích…</span>' : ''}<br>
-        <span id="ra_status_counter" style="font-size:12px;color:#666;"></span><br>
+        ${engineLine}${es.running ? ' · <span style="color:var(--ra-tone-info-text);">⚙️ Đang chạy phân tích…</span>' : ''}<br>
+        <span id="ra_status_counter" style="font-size:12px;color:var(--ra-text-2);"></span><br>
         ${bookLine}
         ${es.lastError ? `<br><span class="status-err">Lỗi lần trước: ${h(es.lastError)}</span>` : ''}`;
 
@@ -1247,8 +1247,8 @@ function renderPresetDisplay(data, layer) {
     const taskCount = (preset.tasks || []).filter((t) => t.enabled).length;
     el.innerHTML = `
         <div style="flex:1;">
-            <div style="font-weight:700;font-size:16px;color:#1E4B8E;">📌 ${h(preset.name || 'Phương án mặc định')}</div>
-            <div style="font-size:12px;color:#666;margin-top:4px;">${taskCount > 0 ? `${taskCount} nhiệm vụ phân tích` : 'Chưa có cấu hình nhiệm vụ'}${layer !== 'character' ? ' · <span style="color:#8B4513;">⚠️ Chưa gắn thẻ nhân vật</span>' : ''}</div>
+            <div style="font-weight:700;font-size:16px;color:var(--ra-tone-info-text);">📌 ${h(preset.name || 'Phương án mặc định')}</div>
+            <div style="font-size:12px;color:var(--ra-text-2);margin-top:4px;">${taskCount > 0 ? `${taskCount} nhiệm vụ phân tích` : 'Chưa có cấu hình nhiệm vụ'}${layer !== 'character' ? ' · <span style="color:var(--ra-tone-warn-text);">⚠️ Chưa gắn thẻ nhân vật</span>' : ''}</div>
         </div>
         <button class="btn outline small ra-switch-btn">🔄 Đổi phương án</button>`;
     on(el.querySelector('.ra-switch-btn'), 'click', () => {
@@ -1315,7 +1315,7 @@ function renderManualButtons(data, layer) {
     const identity = config.getCharacterIdentity();
 
     if (!identity) {
-        el.innerHTML = '<span style="color:#1a1a1a;font-size:14px;">Hãy mở cuộc trò chuyện nhân vật trước</span>';
+        el.innerHTML = '<span style="color:var(--ra-text);font-size:14px;">Hãy mở cuộc trò chuyện nhân vật trước</span>';
         return;
     }
     if (layer !== 'character') {
@@ -1339,7 +1339,7 @@ function renderManualButtons(data, layer) {
     const dirEnabled = !!preset.director?.enabled;
     buttons.push(`<button class="btn red" data-run="director"${dirEnabled ? '' : ' disabled title="Chưa bật chế độ đạo diễn — bật ở bảng đạo diễn trong trang Người viết để dùng"'}>🎬 Đạo diễn xếp lịch</button>`);
 
-    el.innerHTML = buttons.join('') || '<span style="color:#1a1a1a;font-size:14px;">Chưa có nhiệm vụ nào bật</span>';
+    el.innerHTML = buttons.join('') || '<span style="color:var(--ra-text);font-size:14px;">Chưa có nhiệm vụ nào bật</span>';
     el.querySelectorAll('[data-run]').forEach((btn) => {
         on(btn, 'click', async () => {
             const kind = btn.dataset.run;
@@ -1362,7 +1362,7 @@ function renderSchedule(data, layer) {
     const lines = [];
 
     if (!identity) {
-        el.innerHTML = '<span style="color:#1a1a1a;">Hãy mở cuộc trò chuyện nhân vật trước</span>';
+        el.innerHTML = '<span style="color:var(--ra-text);">Hãy mở cuộc trò chuyện nhân vật trước</span>';
         return;
     }
     if (layer !== 'character') {
@@ -1382,8 +1382,8 @@ function renderSchedule(data, layer) {
         const c = ctx();
         const parts = buildDirectorCycleParts(ds, c ? countAiReplies(c.chat) : 0);
         el.innerHTML = parts.waiting
-            ? `<div style="text-align:center;padding:10px;color:#666;">${h(parts.waitNote)}</div>`
-            : `<div style="font-size:12px;font-weight:600;color:#666;margin-bottom:6px;">${h(parts.badge)} | ${h(parts.counter)}</div>${parts.track}${parts.list}`;
+            ? `<div style="text-align:center;padding:10px;color:var(--ra-text-2);">${h(parts.waitNote)}</div>`
+            : `<div style="font-size:12px;font-weight:600;color:var(--ra-text-2);margin-bottom:6px;">${h(parts.badge)} | ${h(parts.counter)}</div>${parts.track}${parts.list}`;
         return;
     }
 
@@ -1396,7 +1396,7 @@ function renderSchedule(data, layer) {
     for (const task of enabled) {
         lines.push(`<div>📌 Vị trí <strong>${activePositionsOf(task).join(',') || '?'}</strong> → ${h(task.displayName || `Nhiệm vụ #${task.id}`)}</div>`);
     }
-    el.innerHTML = lines.length ? lines.join('') : '<span style="color:#1a1a1a;">Chưa có cấu hình nhiệm vụ</span>';
+    el.innerHTML = lines.length ? lines.join('') : '<span style="color:var(--ra-text);">Chưa có cấu hình nhiệm vụ</span>';
 }
 
 async function checkEntryStatus(data) {
@@ -1412,7 +1412,7 @@ async function checkEntryStatus(data) {
     }
 
     if (entries.length === 0) {
-        el.innerHTML = '<span style="color:#1a1a1a;">Chưa có mục nào được cấu hình</span>';
+        el.innerHTML = '<span style="color:var(--ra-text);">Chưa có mục nào được cấu hình</span>';
         return;
     }
 
@@ -1428,8 +1428,8 @@ async function checkEntryStatus(data) {
             results.push(`<span class="${found ? 'status-ok' : 'status-warn'}">${found ? '✓' : '⚠'} [${e.type}] ${h(e.label)}</span>`);
         }
         el.innerHTML = results.join('<br>')
-            + (entries.length > 12 ? `<br><span style="color:#1a1a1a;">...còn ${entries.length - 12} mục</span>` : '')
-            + '<div style="margin-top:8px;font-size:12px;color:#666;">💡 Chỉ kiểm tra mục tham khảo và prompt. Mục đầu ra sẽ tự tạo trong worldbook trò chuyện khi chạy phân tích, không cần có sẵn.</div>';
+            + (entries.length > 12 ? `<br><span style="color:var(--ra-text);">...còn ${entries.length - 12} mục</span>` : '')
+            + '<div style="margin-top:8px;font-size:12px;color:var(--ra-text-2);">💡 Chỉ kiểm tra mục tham khảo và prompt. Mục đầu ra sẽ tự tạo trong worldbook trò chuyện khi chạy phân tích, không cần có sẵn.</div>';
     } catch (e) {
         el.innerHTML = `<span class="status-err">Kiểm tra thất bại: ${h(e.message)}</span>`;
     }
@@ -1442,7 +1442,7 @@ function renderPresetList(data) {
     const activeId = data.activePresetId;
 
     if (presets.length === 0) {
-        el.innerHTML = '<span style="color:#666;">Chưa có phương án nào</span>';
+        el.innerHTML = '<span style="color:var(--ra-text-2);">Chưa có phương án nào</span>';
         return;
     }
 
@@ -1484,16 +1484,16 @@ function renderPresetDetail(data, presetId) {
     if (!el) return;
     const preset = data.presets.find((p) => p.id === presetId);
     if (!preset) {
-        el.innerHTML = '<span style="color:#666;">Không tìm thấy phương án</span>';
+        el.innerHTML = '<span style="color:var(--ra-text-2);">Không tìm thấy phương án</span>';
         return;
     }
     const enabled = (preset.tasks || []).filter((t) => t.enabled)
         .sort((a, b) => (activePositionsOf(a)[0] || 0) - (activePositionsOf(b)[0] || 0));
     let html = `<div style="font-weight:700;font-size:15px;margin-bottom:10px;">📋 ${h(preset.name)}</div>`;
     for (const task of enabled) {
-        html += `<div style="padding:6px 0;border-bottom:1px dashed #ddd;">📌 Vị trí ${activePositionsOf(task).join(',') || '?'} → ${h(task.displayName || `Nhiệm vụ #${task.id}`)}</div>`;
+        html += `<div style="padding:6px 0;border-bottom:1px dashed var(--ra-border);">📌 Vị trí ${activePositionsOf(task).join(',') || '?'} → ${h(task.displayName || `Nhiệm vụ #${task.id}`)}</div>`;
     }
-    if (enabled.length === 0) html += '<div style="color:#666;padding:10px 0;">Chưa có cấu hình nhiệm vụ</div>';
+    if (enabled.length === 0) html += '<div style="color:var(--ra-text-2);padding:10px 0;">Chưa có cấu hình nhiệm vụ</div>';
     el.innerHTML = html;
 }
 
@@ -2133,11 +2133,11 @@ function renderFormatMarks(data) {
     const head = marks.filter((m) => m.position === 'head').map((m) => `&lt;${h(m.tag)}&gt;`).join('\n');
     const tail = marks.filter((m) => m.position === 'tail').map((m) => `&lt;${h(m.tag)}&gt;`).join('\n');
     previewEl.innerHTML = marks.length === 0
-        ? '<span style="color:#888;">(Chưa cấu hình thẻ định dạng — chính văn hiển thị nguyên trạng, không ảnh hưởng API và việc đọc của RUBY)</span>'
-        : `${head}\n<span style="color:#C41E3A;font-weight:700;">【Nội dung chính văn】</span>\n${tail}`;
+        ? '<span style="color:var(--ra-text-3);">(Chưa cấu hình thẻ định dạng — chính văn hiển thị nguyên trạng, không ảnh hưởng API và việc đọc của RUBY)</span>'
+        : `${head}\n<span style="color:var(--ra-tone-danger-text);font-weight:700;">【Nội dung chính văn】</span>\n${tail}`;
 
     if (marks.length === 0) {
-        listEl.innerHTML = '<div style="font-size:13px;color:#888;padding:6px 0;">Chưa thêm thẻ định dạng: chọn vị trí, điền chữ rồi bấm “Thêm định dạng”. Mỗi lần lưu sẽ tự nhóm theo trước chính văn → sau chính văn.</div>';
+        listEl.innerHTML = '<div style="font-size:13px;color:var(--ra-text-3);padding:6px 0;">Chưa thêm thẻ định dạng: chọn vị trí, điền chữ rồi bấm “Thêm định dạng”. Mỗi lần lưu sẽ tự nhóm theo trước chính văn → sau chính văn.</div>';
         return;
     }
 
@@ -2145,7 +2145,7 @@ function renderFormatMarks(data) {
     let lastPos = '';
     marks.forEach((m, idx) => {
         if (m.position !== lastPos) {
-            rows.push(`<div style="font-size:12px;font-weight:700;color:#1E4B8E;margin:10px 0 2px;">${m.position === 'head' ? '▲ Trước chính văn (tiêm vào đầu theo thứ tự)' : '▼ Sau chính văn (tiêm vào cuối theo thứ tự)'}</div>`);
+            rows.push(`<div style="font-size:12px;font-weight:700;color:var(--ra-tone-info-text);margin:10px 0 2px;">${m.position === 'head' ? '▲ Trước chính văn (tiêm vào đầu theo thứ tự)' : '▼ Sau chính văn (tiêm vào cuối theo thứ tự)'}</div>`);
             lastPos = m.position;
         }
         const no = marks.filter((x, i) => i <= idx && x.position === m.position).length;
@@ -2154,8 +2154,8 @@ function renderFormatMarks(data) {
         rows.push(`<div class="form-row" style="margin:0;">
             <span class="form-label">${m.position === 'head' ? 'Trước chính văn' : 'Sau chính văn'} #${no}</span>
             <span class="form-value" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                <code style="background:#f0f0e8;padding:2px 6px;border-radius:4px;">&lt;${h(m.tag)}&gt;</code>
-                ${m.relAnchor ? `<code style="background:#fff3d6;padding:2px 6px;border-radius:4px;color:#8a6d1a;">⚓ ${h(m.relAnchor)} ${m.relSide === 'after' ? 'sau dòng' : 'trước dòng'}</code>` : ''}
+                <code style="background:var(--ra-tone-plain);padding:2px 6px;border-radius:4px;">&lt;${h(m.tag)}&gt;</code>
+                ${m.relAnchor ? `<code style="background:var(--ra-tone-warn);padding:2px 6px;border-radius:4px;color:var(--ra-tone-warn-text);">⚓ ${h(m.relAnchor)} ${m.relSide === 'after' ? 'sau dòng' : 'trước dòng'}</code>` : ''}
                 <span style="flex:1;"></span>
                 <button type="button" class="btn outline small mark-up" data-idx="${idx}" ${firstInGroup ? 'disabled' : ''}>Lên</button>
                 <button type="button" class="btn outline small mark-down" data-idx="${idx}" ${lastInGroup ? 'disabled' : ''}>Xuống</button>
@@ -2311,7 +2311,7 @@ function renderTagsList() {
     const el = $('ra_tags_list');
     if (!el) return;
     if (ui.tags.length === 0) {
-        el.innerHTML = '<span style="color:#1a1a1a;font-size:14px;">Chưa có thẻ tuỳ chỉnh</span>';
+        el.innerHTML = '<span style="color:var(--ra-text);font-size:14px;">Chưa có thẻ tuỳ chỉnh</span>';
         return;
     }
     el.innerHTML = ui.tags.map((tag, idx) => `
@@ -2392,11 +2392,11 @@ function renderSummaryProviders(data) {
                 const c = ctx();
                 const boundaryOrdinal = ordinalForIndex(c?.chat || [], lwb.boundary);
                 const totalFloors = countAiReplies(c?.chat || []);
-                statusHtml = `<div style="font-size:12px;color:#666;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-text-2);margin-top:8px;">
                     ✅ Có dữ liệu tóm tắt: đã tóm tắt tới tầng <strong>${boundaryOrdinal}</strong> (tổng ${totalFloors} tầng) · ${lwb.facts.length} dữ kiện nhân vật · ${lwb.events.length} sự kiện · ${lwb.characters.length} nhân vật chính
                 </div>`;
             } else {
-                statusHtml = `<div style="font-size:12px;color:#8B4513;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-tone-warn-text);margin-top:8px;">
                     ⚠️ Cuộc trò chuyện này chưa có dữ liệu tóm tắt của 小白x (chưa cài, hoặc chưa chạy tóm tắt lần nào). Bật lên thì phân tích tạm dùng nguyên văn, khi có dữ liệu sẽ tự áp dụng.
                 </div>`;
             }
@@ -2406,11 +2406,11 @@ function renderSummaryProviders(data) {
                 const c = ctx();
                 const boundaryOrdinal = ordinalForIndex(c?.chat || [], boundaryIdx);
                 const totalFloors = countAiReplies(c?.chat || []);
-                statusHtml = `<div style="font-size:12px;color:#666;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-text-2);margin-top:8px;">
                     ✅ Phát hiện hoạt động của Long Huyết Huyền Hoàng · Cơ sở dữ liệu: bảng đã cập nhật tới tầng <strong>${boundaryOrdinal}</strong> (tổng ${totalFloors} tầng). Các mục tóm tắt/kỷ yếu/nhân vật/đại cương/bảng xuất sẽ được đọc từ worldbook nhân vật và trò chuyện khi phân tích.
                 </div>`;
             } else {
-                statusHtml = `<div style="font-size:12px;color:#8B4513;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-tone-warn-text);margin-top:8px;">
                     ⚠️ Cuộc trò chuyện này chưa có ghi nhận cập nhật bảng của Long Huyết Huyền Hoàng · Cơ sở dữ liệu (chưa cài, hoặc chưa chạy điền bảng lần nào). Bật lên thì phân tích tạm dùng nguyên văn, khi có dữ liệu sẽ tự áp dụng.
                 </div>`;
             }
@@ -2420,11 +2420,11 @@ function renderSummaryProviders(data) {
                 const c = ctx();
                 const boundaryOrdinal = ordinalForIndex(c?.chat || [], yz.boundary);
                 const totalFloors = countAiReplies(c?.chat || []);
-                statusHtml = `<div style="font-size:12px;color:#666;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-text-2);margin-top:8px;">
                     ✅ Có tóm tắt ký ức: ${yz.records} bản ghi tóm tắt, bao gồm tới tầng <strong>${boundaryOrdinal}</strong> (tổng ${totalFloors} tầng). Nội dung tóm tắt sẽ được đọc từ metadata trò chuyện khi phân tích.
                 </div>`;
             } else {
-                statusHtml = `<div style="font-size:12px;color:#8B4513;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-tone-warn-text);margin-top:8px;">
                     ⚠️ Cuộc trò chuyện này chưa có dữ liệu bảng ký ức Yuzuki (chưa cài yuzuki-Memory, hoặc chưa tạo tóm tắt ký ức). Bật lên thì phân tích tạm dùng nguyên văn, khi có dữ liệu sẽ tự áp dụng.
                 </div>`;
             }
@@ -2434,18 +2434,18 @@ function renderSummaryProviders(data) {
                 const c = ctx();
                 const boundaryOrdinal = ordinalForIndex(c?.chat || [], bbb.boundary);
                 const totalFloors = countAiReplies(c?.chat || []);
-                statusHtml = `<div style="font-size:12px;color:#666;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-text-2);margin-top:8px;">
                     ✅ Có ảnh chụp ký ức: phiên bản sửa đổi ${bbb.revision}, bao gồm tới tầng <strong>${boundaryOrdinal}</strong> (tổng ${totalFloors} tầng). Nội dung ảnh chụp sẽ được đọc từ API toàn cục của Bách Bảo Thư khi phân tích.
                 </div>`;
             } else {
-                statusHtml = `<div style="font-size:12px;color:#8B4513;margin-top:8px;">
+                statusHtml = `<div style="font-size:12px;color:var(--ra-tone-warn-text);margin-top:8px;">
                     ⚠️ Cuộc trò chuyện này chưa có dữ liệu ký ức Bách Bảo Thư (chưa cài, hoặc chưa tạo tóm lược ký ức). Bật lên thì phân tích tạm dùng nguyên văn, khi có dữ liệu sẽ tự áp dụng.
                 </div>`;
             }
         }
         let extraHtml = '';
         if (p.id === 'yuzuki' && isOn) {
-            extraHtml = `<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#666;margin-top:8px;cursor:pointer;">
+            extraHtml = `<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ra-text-2);margin-top:8px;cursor:pointer;">
                 <input type="checkbox" id="ra_yuzuki_plot" ${data.yuzukiIncludePlot !== false ? 'checked' : ''}>
                 Tiêm kèm dòng thời gian tóm lược cốt truyện (tắt thì chỉ dùng bảng tóm tắt ký ức)
             </label>`;
@@ -2455,7 +2455,7 @@ function renderSummaryProviders(data) {
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <div style="flex:1;min-width:200px;">
                     <div style="font-weight:700;font-size:14px;">${isOn ? '🟢' : '⚪'} ${h(p.name)}</div>
-                    <div style="font-size:12px;color:#666;margin-top:4px;">${h(p.description)}</div>
+                    <div style="font-size:12px;color:var(--ra-text-2);margin-top:4px;">${h(p.description)}</div>
                     ${statusHtml}
                     ${extraHtml}
                 </div>
@@ -2509,13 +2509,13 @@ function renderRefPool() {
     if (!ui.scanMode) {
         if (!ui.refs.length) {
             const builtinHint = activeBuiltinRefs().length > 0
-                ? `<div style="font-size:12px;color:#1E4B8E;background:#eef3fa;border:1px solid #c5d5ec;border-radius:4px;padding:6px 10px;margin-bottom:8px;">📌 Tham khảo có sẵn: ${h(activeBuiltinRefs().map((b) => b.label).join(', '))} (không cần quét, dùng được ở phần tích tham khảo của mọi nhiệm vụ, nhiệm vụ mới mặc định tích; nếu worldbook có mục trùng tên thì tự dùng mục của bạn)</div>`
+                ? `<div style="font-size:12px;color:var(--ra-tone-info-text);background:var(--ra-tone-info);border:1px solid var(--ra-border);border-radius:4px;padding:6px 10px;margin-bottom:8px;">📌 Tham khảo có sẵn: ${h(activeBuiltinRefs().map((b) => b.label).join(', '))} (không cần quét, dùng được ở phần tích tham khảo của mọi nhiệm vụ, nhiệm vụ mới mặc định tích; nếu worldbook có mục trùng tên thì tự dùng mục của bạn)</div>`
                 : '';
-            container.innerHTML = `${builtinHint}<div style="color:#1a1a1a;font-size:14px;padding:12px;background:#f8f8f5;border:1px dashed #999;">Chưa có mục tham khảo, bấm “Quét worldbook nhân vật” bên dưới để thêm</div>`;
+            container.innerHTML = `${builtinHint}<div style="color:var(--ra-text);font-size:14px;padding:12px;background:var(--ra-tone-plain);border:1px dashed var(--ra-border-strong);">Chưa có mục tham khảo, bấm “Quét worldbook nhân vật” bên dưới để thêm</div>`;
             return;
         }
         container.innerHTML = `
-        ${activeBuiltinRefs().length > 0 ? `<div style="font-size:12px;color:#1E4B8E;background:#eef3fa;border:1px solid #c5d5ec;border-radius:4px;padding:6px 10px;margin-bottom:8px;">📌 Tham khảo có sẵn: ${h(activeBuiltinRefs().map((b) => b.label).join(', '))} (không cần quét, dùng được ở phần tích tham khảo của mọi nhiệm vụ, nhiệm vụ mới mặc định tích; nếu worldbook có mục trùng tên thì tự dùng mục của bạn)</div>` : ''}
+        ${activeBuiltinRefs().length > 0 ? `<div style="font-size:12px;color:var(--ra-tone-info-text);background:var(--ra-tone-info);border:1px solid var(--ra-border);border-radius:4px;padding:6px 10px;margin-bottom:8px;">📌 Tham khảo có sẵn: ${h(activeBuiltinRefs().map((b) => b.label).join(', '))} (không cần quét, dùng được ở phần tích tham khảo của mọi nhiệm vụ, nhiệm vụ mới mặc định tích; nếu worldbook có mục trùng tên thì tự dùng mục của bạn)</div>` : ''}
         <div class="ref-group ${ui.refAddedCollapsed ? 'collapsed' : ''}">
             <div class="ref-group-header" data-ref-group="added">
                 <span class="fold-arrow">▼</span>
@@ -2524,14 +2524,14 @@ function renderRefPool() {
                 <span class="help-tip" data-tip="Các mục đã chọn vào kho tham khảo.&#10;Bấm dòng này để xem/thu gọn.&#10;Muốn thêm bớt thì bấm quét rồi tích trong danh sách quét">?</span>
             </div>
             <div class="ref-group-body">
-                ${ui.refs.map((ref) => `<div class="ref-item"><span style="color:#1a1a1a;font-size:14px;font-weight:600;">${h(ref.entryKey || '')}</span></div>`).join('')}
+                ${ui.refs.map((ref) => `<div class="ref-item"><span style="color:var(--ra-text);font-size:14px;font-weight:600;">${h(ref.entryKey || '')}</span></div>`).join('')}
             </div>
         </div>`;
         return;
     }
 
     if (!Array.isArray(ui.scannedKeys) || ui.scannedKeys.length === 0) {
-        container.innerHTML = '<div style="color:#1a1a1a;font-size:14px;padding:12px;background:#f8f8f5;border:1px dashed #999;">Chưa có kết quả quét, hãy bấm “Quét worldbook nhân vật”</div>';
+        container.innerHTML = '<div style="color:var(--ra-text);font-size:14px;padding:12px;background:var(--ra-tone-plain);border:1px dashed var(--ra-border-strong);">Chưa có kết quả quét, hãy bấm “Quét worldbook nhân vật”</div>';
         return;
     }
 
@@ -2545,13 +2545,13 @@ function renderRefPool() {
     const renderItem = (entryKey, checked, extra = '') => `
         <label class="ref-item" style="cursor:pointer;">
             <input type="checkbox" class="ref-scan-cb" data-key="${h(entryKey)}" ${checked ? 'checked' : ''}>
-            <span style="color:#1a1a1a;font-size:14px;font-weight:600;">${h(entryKey)}</span>
+            <span style="color:var(--ra-text);font-size:14px;font-weight:600;">${h(entryKey)}</span>
             ${extra}
         </label>`;
 
     container.innerHTML = `
         <div style="margin-bottom:8px;">
-            <input type="text" class="ref-scan-filter" placeholder="🔍 Nhập từ khoá để lọc mục (không cần gõ dấu)..." value="${h(ui.refFilter || '')}" style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #999;border-radius:4px;font-size:13px;">
+            <input type="text" class="ref-scan-filter" placeholder="🔍 Nhập từ khoá để lọc mục (không cần gõ dấu)..." value="${h(ui.refFilter || '')}" style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--ra-border-strong);border-radius:4px;font-size:13px;">
         </div>
         <div class="ref-group ${ui.refAddedCollapsed ? 'collapsed' : ''}">
             <div class="ref-group-header" data-ref-group="added">
@@ -2561,7 +2561,7 @@ function renderRefPool() {
             </div>
             <div class="ref-group-body">
                 ${addedList.length > 0
-                    ? addedList.map((x) => renderItem(x.key, true, x.inScan ? '' : '<span style="font-size:11px;color:#8B4513;background:#fff3cd;border:1px solid #ffc107;border-radius:3px;padding:0 5px;margin-left:6px;">⚠ Quét không thấy</span>')).join('')
+                    ? addedList.map((x) => renderItem(x.key, true, x.inScan ? '' : '<span style="font-size:11px;color:var(--ra-tone-warn-text);background:var(--ra-tone-warn);border:1px solid #ffc107;border-radius:3px;padding:0 5px;margin-left:6px;">⚠ Quét không thấy</span>')).join('')
                     : '<div class="ref-group-empty">Chưa thêm mục nào</div>'}
             </div>
         </div>
@@ -2731,7 +2731,7 @@ function collectTasksFromUI() {
 function renderKeywordScanRows(task) {
     const keywords = Array.isArray(task.keywordScanKeywords) ? task.keywordScanKeywords.map(String) : [];
     if (keywords.length === 0) {
-        return '<div style="font-size:12px;color:#666;padding:6px 0;">Chưa điền từ khoá: đến chu kỳ thì mặc định gửi phân tích</div>';
+        return '<div style="font-size:12px;color:var(--ra-text-2);padding:6px 0;">Chưa điền từ khoá: đến chu kỳ thì mặc định gửi phân tích</div>';
     }
     return keywords.map((keyword, idx) => `
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
@@ -2791,10 +2791,10 @@ function renderTaskSlots() {
                 <div class="tip" style="margin-top:0;padding:6px 8px;font-size:11px;">
                     Đây là tên mục trong worldbook trò chuyện nơi ghi kết quả phân tích, đừng trùng với “Mục prompt”.
                 </div>
-                <div class="form-row" style="background:#e8f4e8;padding:8px 10px;border-radius:3px;">
+                <div class="form-row" style="background:var(--ra-tone-ok);padding:8px 10px;border-radius:3px;">
                     <span class="form-label">📤 Biến đầu ra</span>
-                    <code style="font-size:14px;font-weight:700;color:#1E4B8E;">{{task_${task.id}_Output}}</code>
-                    <span style="font-size:12px;color:#666;margin-left:8px;">← Nhiệm vụ khác dùng biến này để tham chiếu đầu ra của nhiệm vụ này</span>
+                    <code style="font-size:14px;font-weight:700;color:var(--ra-tone-info-text);">{{task_${task.id}_Output}}</code>
+                    <span style="font-size:12px;color:var(--ra-text-2);margin-left:8px;">← Nhiệm vụ khác dùng biến này để tham chiếu đầu ra của nhiệm vụ này</span>
                 </div>
                 <div class="form-row">
                     <span class="form-label">Từ khoá thêm</span>
@@ -2815,7 +2815,7 @@ function renderTaskSlots() {
                     <span class="form-label">Cách kích hoạt</span>
                     <span class="form-value" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start;">
                         <label class="inline"><input type="checkbox" class="task-manual-only" data-id="${task.id}" ${task.manualOnly ? 'checked' : ''}> Chỉ kích hoạt bằng tay (tách khỏi chu kỳ và đạo diễn, chỉ giữ lệnh/chạy tay từ giao diện và quét từ khoá)</label>
-                        <span style="font-size:11px;color:#888;">Hợp với nhiệm vụ gắn giao diện (tìm địch/cửa hàng/hợp đồng...): chỉ chạy khi mở giao diện hoặc bấm nút, AI không tự chạy</span>
+                        <span style="font-size:11px;color:var(--ra-text-3);">Hợp với nhiệm vụ gắn giao diện (tìm địch/cửa hàng/hợp đồng...): chỉ chạy khi mở giao diện hoặc bấm nút, AI không tự chạy</span>
                     </span>
                 </div>
                 <div class="form-row">
@@ -2844,7 +2844,7 @@ function renderTaskSlots() {
                         <label class="inline"><input type="checkbox" class="task-const output-mode-radio" data-id="${task.id}" data-group="task_${task.id}" ${task.outputConstant ? 'checked' : ''}> 🔵 Đèn xanh dương</label>
                         <label class="inline"><input type="checkbox" class="task-sel output-mode-radio" data-id="${task.id}" data-group="task_${task.id}" ${task.selective ? 'checked' : ''}> 🟢 Đèn xanh lá</label>
                         <label class="inline"><input type="checkbox" class="task-hide output-mode-radio" data-id="${task.id}" data-group="task_${task.id}" ${task.outputDisable ? 'checked' : ''}> ⚫ Tắt mục</label>
-                        <span style="border-left:1px solid #999;padding-left:12px;margin-left:4px;">
+                        <span style="border-left:1px solid var(--ra-border-strong);padding-left:12px;margin-left:4px;">
                             <label class="inline"><input type="checkbox" class="task-no-recursion" data-id="${task.id}" ${task.noRecursion ? 'checked' : ''}> 🚫 Không đệ quy</label>
                         </span>
                     </span>
@@ -3050,7 +3050,7 @@ function updateRefCheckboxes() {
                 return `<label title="Nội dung thư viện ràng buộc có sẵn trong tiện ích (chuẩn kiểm tra chống văn sáo). Nếu worldbook có mục trùng tên thì mục này tự ẩn, khi phân tích sẽ dùng mục của bạn."><input type="checkbox" class="ref-cb" data-id="${id}" data-var="${h(b.varName)}" ${checked}> ${h(b.label)} (có sẵn)</label>`;
             }),
         ];
-        el.innerHTML = items.join('') || '<span style="color:#555;font-size:13px;">không</span>';
+        el.innerHTML = items.join('') || '<span style="color:var(--ra-text-2);font-size:13px;">không</span>';
     });
 
     const outputVars = ui.tasks.map((t) => ({ varName: t.outputVarName || `task_${t.id}_Output`, label: t.displayName || `Nhiệm vụ #${t.id}`, id: t.id }));
@@ -3062,9 +3062,9 @@ function updateRefCheckboxes() {
             const isSelf = o.id === currentId;
             const checked = used.includes(o.varName) ? 'checked' : '';
             const label = isSelf ? `${h(o.label)} (kết quả lần trước)` : h(o.label);
-            const style = isSelf ? 'background:#e8f5e9;border-color:#4caf50;' : '';
+            const style = isSelf ? 'background:var(--ra-tone-ok);border-color:#4caf50;' : '';
             return `<label style="${style}"><input type="checkbox" class="output-cb" data-id="${currentId}" data-var="${h(o.varName)}" ${checked}> ${label}</label>`;
-        }).join('') || '<span style="color:#555;font-size:13px;">không</span>';
+        }).join('') || '<span style="color:var(--ra-text-2);font-size:13px;">không</span>';
     });
 }
 
@@ -3103,7 +3103,7 @@ function renderCycleInfo() {
         counterBadge.textContent = `Phản hồi AI: ${currentCounter}`;
         timeline.innerHTML = `
             <div class="cycle-track"><div class="cycle-axis"></div></div>
-            <div style="text-align:center;padding:16px;color:#666;position:relative;z-index:1;">Hãy thêm nhiệm vụ phân tích</div>`;
+            <div style="text-align:center;padding:16px;color:var(--ra-text-2);position:relative;z-index:1;">Hãy thêm nhiệm vụ phân tích</div>`;
         taskList.innerHTML = '';
         return;
     }
@@ -3159,26 +3159,26 @@ function renderCycleInfo() {
             <span class="marker-line" style="background:#8a8a8a;box-shadow:none;"></span>
             <span class="marker-dot end"></span>
             <span class="marker-floor">Hết chu kỳ</span>
-            <span class="marker-label" style="font-size:10px;color:#666;">🔁 Về vị trí 1</span>
+            <span class="marker-label" style="font-size:10px;color:var(--ra-text-2);">🔁 Về vị trí 1</span>
         </div>`;
     trackHtml += '</div>';
     timeline.innerHTML = trackHtml;
 
-    let listHtml = '<div style="font-size:12px;font-weight:600;color:#666;margin-bottom:8px;">📋 Thứ tự chạy nhiệm vụ (theo vị trí chu kỳ):</div>';
+    let listHtml = '<div style="font-size:12px;font-weight:600;color:var(--ra-text-2);margin-bottom:8px;">📋 Thứ tự chạy nhiệm vụ (theo vị trí chu kỳ):</div>';
     allEvents.forEach((event, i) => {
         const isCurrent = event.allPositions.includes(currentPosition);
         listHtml += `
-            <div class="cycle-task-item" style="${isCurrent ? 'background:#e3f2fd;border-color:#2196f3;' : ''}">
+            <div class="cycle-task-item" style="${isCurrent ? 'background:var(--ra-tone-info);border-color:#2196f3;' : ''}">
                 <span class="floor-badge" style="${isCurrent ? 'box-shadow:0 0 0 2px #2196f3;' : ''}">vị trí ${event.positionsDisplay}</span>
                 <span class="task-name">${i + 1}. ${h(event.name)}${isCurrent ? ' 👈 hiện tại' : ''}</span>
                 <span class="output-var">{{task_${event.id}_Output}}</span>
             </div>`;
     });
     listHtml += `
-        <div class="cycle-task-item" style="background:#f0f0e8;border-style:dashed;">
+        <div class="cycle-task-item" style="background:var(--ra-tone-plain);border-style:dashed;">
             <span class="floor-badge" style="background:#666;">Sau vị trí ${maxPosition}</span>
-            <span class="task-name" style="color:#666;">🔄 Bắt đầu chu kỳ mới, về vị trí 1</span>
-            <span class="output-var" style="color:#888;">Vòng lặp chu kỳ</span>
+            <span class="task-name" style="color:var(--ra-text-2);">🔄 Bắt đầu chu kỳ mới, về vị trí 1</span>
+            <span class="output-var" style="color:var(--ra-text-3);">Vòng lặp chu kỳ</span>
         </div>`;
     taskList.innerHTML = listHtml;
 }
@@ -3221,7 +3221,7 @@ function buildDirectorCycleParts(ds, currentCounter) {
             <span class="marker-line" style="background:#C41E3A;"></span>
             <span class="marker-dot director"></span>
             <span class="marker-floor">Tầng ${anchor}</span>
-            <span class="marker-label" style="color:#C41E3A;font-weight:600;">🎬 Đạo diễn</span>
+            <span class="marker-label" style="color:var(--ra-tone-danger-text);font-weight:600;">🎬 Đạo diễn</span>
         </div>`;
     events.forEach((ev) => {
         const left = 10 + ((ev.floor - anchor) / span) * 80;
@@ -3240,8 +3240,8 @@ function buildDirectorCycleParts(ds, currentCounter) {
         <div class="cycle-marker l1" style="left:${left}%;">
             <span class="marker-line" style="background:#2196f3;"></span>
             <span class="marker-dot" style="background:#2196f3;"></span>
-            <span class="marker-floor" style="color:#2196f3;">Hiện tại</span>
-            <span class="marker-label" style="font-size:10px;color:#2196f3;">▶ Tầng ${currentCounter}</span>
+            <span class="marker-floor" style="color:var(--ra-tone-info-text);">Hiện tại</span>
+            <span class="marker-label" style="font-size:10px;color:var(--ra-tone-info-text);">▶ Tầng ${currentCounter}</span>
         </div>`;
     }
     trackHtml += `
@@ -3249,25 +3249,25 @@ function buildDirectorCycleParts(ds, currentCounter) {
             <span class="marker-line" style="background:#C41E3A;box-shadow:none;"></span>
             <span class="marker-dot director"></span>
             <span class="marker-floor">Tầng ${nextFloor}</span>
-            <span class="marker-label" style="font-size:10px;color:#C41E3A;">🎬 Đạo diễn lần tới${ds.aggressive ? ' (đạo diễn tự quyết)' : ''}</span>
+            <span class="marker-label" style="font-size:10px;color:var(--ra-tone-danger-text);">🎬 Đạo diễn lần tới${ds.aggressive ? ' (đạo diễn tự quyết)' : ''}</span>
         </div>`;
     trackHtml += '</div>';
 
-    let listHtml = `<div style="font-size:12px;font-weight:600;color:#666;margin-bottom:8px;">📋 Kế hoạch đạo diễn (lần chỉ đạo ${ds.runSeq}${ds.aggressive ? '· mạnh tay' : ''}, theo tầng):</div>`;
+    let listHtml = `<div style="font-size:12px;font-weight:600;color:var(--ra-text-2);margin-bottom:8px;">📋 Kế hoạch đạo diễn (lần chỉ đạo ${ds.runSeq}${ds.aggressive ? '· mạnh tay' : ''}, theo tầng):</div>`;
     events.forEach((ev, i) => {
         const done = ev.floor <= currentCounter;
         listHtml += `
-            <div class="cycle-task-item" style="${done ? 'background:#e8f5e9;' : ''}">
+            <div class="cycle-task-item" style="${done ? 'background:var(--ra-tone-ok);' : ''}">
                 <span class="floor-badge" style="${done ? 'background:#2C5530;' : ''}">Tầng ${ev.floor}</span>
                 <span class="task-name">${i + 1}. ${h(ev.name)}${done ? ' ✅ Đã kích hoạt' : ''}</span>
                 <span class="output-var">{{task_${ev.taskId}_Output}}</span>
             </div>`;
     });
     listHtml += `
-        <div class="cycle-task-item" style="background:#fdf3f4;border-style:dashed;">
+        <div class="cycle-task-item" style="background:var(--ra-tone-danger);border-style:dashed;">
             <span class="floor-badge" style="background:#C41E3A;">Tầng ${nextFloor}</span>
-            <span class="task-name" style="color:#C41E3A;">🎬 Đạo diễn lần tới${ds.aggressive ? ' (khoảng cách do đạo diễn tự quyết)' : `(chu kỳ ${ds.cycleLength})`}</span>
-            <span class="output-var" style="color:#888;">Đạo diễn xếp lịch</span>
+            <span class="task-name" style="color:var(--ra-tone-danger-text);">🎬 Đạo diễn lần tới${ds.aggressive ? ' (khoảng cách do đạo diễn tự quyết)' : `(chu kỳ ${ds.cycleLength})`}</span>
+            <span class="output-var" style="color:var(--ra-text-3);">Đạo diễn xếp lịch</span>
         </div>`;
 
     return { waiting: false, badge, counter, track: trackHtml, list: listHtml };
@@ -3283,8 +3283,8 @@ function renderDirectorCycle(ds, els) {
     if (parts.waiting) {
         timeline.innerHTML = `
             <div class="cycle-track"><div class="cycle-axis"></div></div>
-            <div style="text-align:center;padding:16px;color:#666;position:relative;z-index:1;">${parts.waitNote}</div>`;
-        taskList.innerHTML = '<div style="font-size:12px;color:#666;padding:8px;">Đạo diễn chưa tạo kế hoạch lần này — có thể chạy xếp lịch bằng tay ở trang đạo diễn</div>';
+            <div style="text-align:center;padding:16px;color:var(--ra-text-2);position:relative;z-index:1;">${parts.waitNote}</div>`;
+        taskList.innerHTML = '<div style="font-size:12px;color:var(--ra-text-2);padding:8px;">Đạo diễn chưa tạo kế hoạch lần này — có thể chạy xếp lịch bằng tay ở trang đạo diễn</div>';
         return;
     }
     timeline.innerHTML = parts.track;
@@ -3342,7 +3342,7 @@ function loadSchemeToUI(presetId) {
 function renderDirectorRefs(dir) {
     const refs = ui.refs || [];
     if (refs.length === 0) {
-        return '<span style="color:#555;font-size:13px;">Kho mục tham khảo đang trống — hãy quét và thêm mục ở trang “Kho tham khảo” trước, rồi quay lại đây tích cho đạo diễn đọc.</span>';
+        return '<span style="color:var(--ra-text-2);font-size:13px;">Kho mục tham khảo đang trống — hãy quét và thêm mục ở trang “Kho tham khảo” trước, rồi quay lại đây tích cho đạo diễn đọc.</span>';
     }
     const selected = new Set(dir.useReferences || []);
     return refs.map((ref) => `
@@ -3354,7 +3354,7 @@ function renderDirectorTasks(tasks) {
     return tasks.map((t) => `
         <div class="director-task-row" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
             <span style="min-width:110px;font-weight:600;font-size:13px;">#${t.id} ${h(t.displayName || '')}</span>
-            <label style="font-size:12px;color:#666;display:flex;align-items:center;gap:4px;">Ưu tiên
+            <label style="font-size:12px;color:var(--ra-text-2);display:flex;align-items:center;gap:4px;">Ưu tiên
                 <input type="number" class="director-priority w80" data-id="${t.id}" value="${Number(t.directorPriority) || 0}" min="0" max="99">
             </label>
             <input type="text" class="director-summary w250" data-id="${t.id}" value="${h(t.directorSummary || '')}" placeholder="Giới thiệu nhiệm vụ (để trống thì tự lấy từ mục prompt)">
@@ -3414,16 +3414,16 @@ function renderDirectorView() {
                 <div class="form-row">
                     <span class="form-label">Độ dài chu kỳ <span class="director-help" data-help="Một chu kỳ gồm bao nhiêu phản hồi AI. Đạo diễn luôn ở vị trí 1 (bật xong thì chạy lần đầu ở một hai phản hồi AI kế tiếp), nhiệm vụ được xếp trong khoảng vị trí 2 ~ độ dài chu kỳ. Sửa độ dài thì chu kỳ sau mới có hiệu lực.">?</span></span>
                     <input type="number" id="ra_director_cycle" class="director-cycle w120" min="2" max="200" value="${dir.cycleLength}">
-                    <span style="font-size:12px;color:#666;">phản hồi AI</span>
+                    <span style="font-size:12px;color:var(--ra-text-2);">phản hồi AI</span>
                 </div>
                 <div class="form-row">
                     <span class="form-label">Đạo diễn đọc lướt <span class="director-help" data-help="Mặc định tích: khi xếp lịch, mỗi tầng chính văn chỉ đọc một đoạn ở đầu và cuối (danh sách nhiệm vụ/mục tham khảo/tóm tắt vẫn đọc như thường). Nạp toàn văn làm loãng kỷ luật định dạng đầu ra, là nguyên nhân chính của lỗi đạo diễn “không bọc yaml/không đọc được vị trí, nhiệm vụ”; chất lượng xếp lịch chủ yếu dựa vào danh sách nhiệm vụ và tham khảo, không cần toàn văn. Với tiếng Việt nên để khoảng 300 ký tự mỗi đầu.">?</span></span>
                     <input type="checkbox" id="ra_director_focus_read" class="director-focus-read" ${dir.focusRead !== false ? 'checked' : ''}>
-                    <span style="font-size:12px;color:#666;">đầu </span>
+                    <span style="font-size:12px;color:var(--ra-text-2);">đầu </span>
                     <input type="number" class="director-skim-head w120" min="0" max="2000" value="${Number.isFinite(Number(dir.skimHead)) ? Number(dir.skimHead) : 300}">
-                    <span style="font-size:12px;color:#666;"> ký tự + cuối </span>
+                    <span style="font-size:12px;color:var(--ra-text-2);"> ký tự + cuối </span>
                     <input type="number" class="director-skim-tail w120" min="0" max="2000" value="${Number.isFinite(Number(dir.skimTail)) ? Number(dir.skimTail) : 300}">
-                    <span style="font-size:12px;color:#666;"> ký tự</span>
+                    <span style="font-size:12px;color:var(--ra-text-2);"> ký tự</span>
                 </div>
                 <div class="form-row">
                     <span class="form-label">Chế độ mạnh tay <span class="director-help" data-help="Tích vào thì đạo diễn tự quyết lần xuất hiện kế tiếp: mỗi lần xếp lịch xuất thêm “Khoảng cách đạo diễn tiếp theo” (sau bao nhiêu phản hồi AI thì chỉ đạo lại), không còn bị bó vào độ dài chu kỳ cố định — đoạn truyện dồn dập thì chỉ đạo dày, đoạn dạo đầu thì giãn ra. Đạo diễn cũng nhận số liệu thực tế của chu kỳ trước (số kế hoạch/số kích hoạt/số lần chạy tay) để tham khảo (không bật chế độ này vẫn nhận).">?</span></span>
@@ -3432,12 +3432,12 @@ function renderDirectorView() {
                 <div class="form-row">
                     <span class="form-label">Khoảng cách tối thiểu giữa nhiệm vụ <span class="director-help" data-help="Hai lần kích hoạt liền nhau (gồm cả vị trí 1 của đạo diễn) phải cách ít nhất bao nhiêu phản hồi AI. Điền 0 = AI tự quyết theo nhịp truyện; điền N = ràng buộc cứng ghi vào prompt đạo diễn, vi phạm thì chỉ cảnh báo chứ không chặn.">?</span></span>
                     <input type="number" id="ra_director_spacing" class="director-spacing w120" min="0" max="50" value="${dir.minSpacing}">
-                    <span style="font-size:12px;color:#666;">0 = AI tự quyết</span>
+                    <span style="font-size:12px;color:var(--ra-text-2);">0 = AI tự quyết</span>
                 </div>
                 <div class="form-row">
                     <span class="form-label">Tự thử lại khi lỗi <span class="director-help" data-help="Số lần tự thử lại khi đầu ra của đạo diễn sai định dạng hoặc thiếu nội dung (chỉ lỗi loại này mới thử lại; bản thân API lỗi thì không). Hết lượt thử sẽ hiện cảnh báo đỏ, chu kỳ này bỏ trống chờ chu kỳ sau, bạn có thể bấm nút ở trên để chạy lại bất cứ lúc nào.">?</span></span>
                     <input type="number" id="ra_director_retry" class="director-retry w120" min="0" max="10" value="${dir.retryLimit}">
-                    <span style="font-size:12px;color:#666;">lần</span>
+                    <span style="font-size:12px;color:var(--ra-text-2);">lần</span>
                 </div>
                 <div class="form-row">
                     <span class="form-label">Mục kế hoạch <span class="director-help" data-help="Bảng lịch của đạo diễn được ghi vào mục này trong worldbook trò chuyện; mục luôn ở trạng thái đóng, không tiêm vào hội thoại, chỉ để bộ máy đọc và để kiểm tra lỗi. Để trống thì không ghi mục (lịch vẫn lưu trong metadata trò chuyện, chức năng không bị ảnh hưởng).">?</span></span>
@@ -3891,8 +3891,8 @@ function renderBindingTab(layer) {
     if (listEl) {
         const boundChars = config.getBoundCharacters();
         listEl.innerHTML = boundChars.length > 0
-            ? boundChars.map((c) => `<div style="padding:6px 0;border-bottom:1px dashed #ddd;">${c.source === 'card' ? '📇' : '💾'} ${h(c.name)} <span style="color:#999;font-size:12px;">(${c.source === 'card' ? 'Nhúng trong thẻ' : 'Bản cũ trên máy'})</span></div>`).join('')
-            : '<span style="color:#666;">Chưa gắn nhân vật nào, mọi nhân vật dùng cấu hình toàn cục</span>';
+            ? boundChars.map((c) => `<div style="padding:6px 0;border-bottom:1px dashed var(--ra-border);">${c.source === 'card' ? '📇' : '💾'} ${h(c.name)} <span style="color:var(--ra-text-3);font-size:12px;">(${c.source === 'card' ? 'Nhúng trong thẻ' : 'Bản cũ trên máy'})</span></div>`).join('')
+            : '<span style="color:var(--ra-text-2);">Chưa gắn nhân vật nào, mọi nhân vật dùng cấu hình toàn cục</span>';
     }
 }
 
@@ -3931,7 +3931,7 @@ function renderPresetSummary() {
             <div>📋 Tổng số nhiệm vụ: <strong>${totalTasks}</strong> </div>
             <div>📚 Tổng số mục tham khảo: <strong>${totalRefs}</strong> </div>
         </div>
-        <div style="border-top:1px dashed #999;padding-top:12px;">
+        <div style="border-top:1px dashed var(--ra-border-strong);padding-top:12px;">
         <div style="font-weight:700;margin-bottom:8px;">📋 Danh sách phương án:</div>`;
 
     for (const preset of presets) {
@@ -4041,7 +4041,7 @@ function wirePresetIoControls() {
             ui.importedTemplateName = file.name;
             $('ra_template_info').innerHTML = `
                 <div style="font-weight:700;margin-bottom:6px;">📄 ${h(file.name)}</div>
-                <div style="font-size:12px;color:#666;">
+                <div style="font-size:12px;color:var(--ra-text-2);">
                     Phiên bản nguồn: ${h(parsed.sourceVersion)} · Thời gian xuất: ${h(parsed.sourceTime || 'Không rõ')}<br>
                     Đã nhập: ${parsed.presetCount} phương án · ${parsed.taskCount} nhiệm vụ
                 </div>`;
@@ -4127,7 +4127,7 @@ function renderCardWriterTab() {
         statusEl.innerHTML = `
             <div>${s.active ? '<span class="status-ok">🟢 Phiên viết thẻ đang chạy</span>' : '<span class="status-warn">⚪ Chưa bật</span>'} · 📦 chế độ bản ghi</div>
             <div style="margin-top:6px;">${stepLine}</div>
-            <div style="margin-top:6px;font-size:12px;color:#666;">
+            <div style="margin-top:6px;font-size:12px;color:var(--ra-text-2);">
                 Số bản ghi: ${s.draftCount} · Thao tác gần nhất: ${h(s.lastAction || 'không')}${s.lastError ? `<br><span class="status-err">Lỗi: ${h(s.lastError)}</span>` : ''}
             </div>`;
     }
