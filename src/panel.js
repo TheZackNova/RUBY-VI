@@ -1,4 +1,4 @@
-import { foldVi, matchesSearch, namesSimilar, nfc, viKey } from './vi-text.js';
+import { clipStart, foldVi, matchesSearch, namesSimilar, nfc, viKey } from './vi-text.js';
 import { ctx, log, h } from './env.js';
 import * as config from './config.js';
 import * as scheduler from './scheduler.js';
@@ -36,6 +36,8 @@ const ui = {
     tags: [],
     jailbreakItems: [],
     scannedKeys: [],
+    promptEntries: null, // null = chưa đọc worldbook của thẻ hiện tại
+    promptLoadToken: null,
     scanMode: false,
     refAddedCollapsed: true,
     refFilter: '',
@@ -194,6 +196,7 @@ function updateThemeButton() {
 }
 
 function refreshAll({ refreshScripts = false } = {}) {
+    ui.promptEntries = null;
     updateThemeButton();
     const { data, layer, source } = config.resolveConfig();
     if (!ui.editingPresetId || !data.presets.some((p) => p.id === ui.editingPresetId)) {
@@ -2490,16 +2493,64 @@ async function scanRefEntries() {
     return worldbook.scanBookKeys(charBook);
 }
 
-async function ensureScannedKeys() {
-    if (!Array.isArray(ui.scannedKeys) || ui.scannedKeys.length === 0) {
-        ui.scannedKeys = await scanRefEntries();
-    }
-    return ui.scannedKeys;
+/** Đọc lại các mục trong worldbook nhân vật rồi vẽ lại mọi ô chọn prompt. */
+async function reloadPromptEntries() {
+    const token = (ui.promptLoadToken = {});
+    const charBook = await worldbook.getCharBookName();
+    if (!charBook) throw new Error('Không tìm thấy worldbook nhân vật');
+    const entries = await worldbook.readPromptEntries(charBook);
+    if (token !== ui.promptLoadToken) return; // đã đổi thẻ hoặc có lượt đọc mới hơn
+    ui.promptEntries = entries;
+    document.querySelectorAll('.task-prompt-select[data-id]').forEach((select) => {
+        const id = parseInt(select.dataset.id, 10);
+        select.innerHTML = promptOptionsHtml(select.value);
+        applyPromptFilter(select, ui.taskPromptFilters[id] || '');
+        renderPromptHint(id, select.value);
+    });
 }
 
-function promptSelectableKeys(allKeys) {
+const findPromptEntry = (key) => (key ? (ui.promptEntries || []).find((entry) => entry.keys.includes(nfc(key).trim())) : null);
+
+function promptOptionsHtml(current) {
     const refNormSet = new Set((ui.refs || []).map((ref) => normalizeKeyword(ref?.entryKey || '')).filter(Boolean));
-    return (Array.isArray(allKeys) ? allKeys : []).filter((key) => !refNormSet.has(normalizeKeyword(key)));
+    const selected = findPromptEntry(current);
+    const option = (entry) => {
+        const isCurrent = entry === selected;
+        // Giữ nguyên từ khoá đã lưu của nhiệm vụ, không tự đổi sang từ khoá khác của cùng mục
+        const value = isCurrent ? current : entry.key;
+        if (value === null) return `<option value="" disabled>${h(entry.title)} — chưa có từ khoá riêng, hãy thêm từ khoá cho mục này</option>`;
+        const suffix = normalizeKeyword(entry.title) === normalizeKeyword(value) ? '' : ` — ${value}`;
+        return `<option value="${h(value)}" data-search="${h([entry.title, ...entry.keys].join(' '))}" ${isCurrent ? 'selected' : ''}>${h(entry.title + suffix)}</option>`;
+    };
+    const usable = (ui.promptEntries || []).filter((entry) => entry === selected || !entry.keys.some((key) => refNormSet.has(normalizeKeyword(key))));
+    const off = usable.filter((entry) => !entry.enabled);
+    const on = usable.filter((entry) => entry.enabled && entry.key !== null);
+    const group = (label, entries) => (entries.length ? `<optgroup label="${label}">${entries.map(option).join('')}</optgroup>` : '');
+    return `<option value="">Hãy chọn mục prompt...</option>${
+        current && !selected ? `<option value="${h(current)}" selected>${h(current)} (hiện tại)</option>` : ''
+    }${group('Mục đang tắt (nên dùng làm prompt)', off)}${group('Mục đang bật (thường là thiết lập truyện)', on)}`;
+}
+
+/** Dòng xem trước dưới ô chọn, để thấy ngay mình chọn nhầm mục. */
+function renderPromptHint(id, key) {
+    const hint = document.querySelector(`.task-prompt-hint[data-id="${id}"]`);
+    if (!hint) return;
+    const entry = findPromptEntry(key);
+    const loaded = Array.isArray(ui.promptEntries);
+    let text = '';
+    let warn = false;
+    if (key && entry) {
+        const preview = entry.content.replace(/\s+/g, ' ').trim();
+        text = `Nội dung sẽ gửi: ${preview ? `${clipStart(preview, 140)}${preview.length > 140 ? '…' : ''}` : '(mục đang rỗng)'}`;
+        warn = entry.enabled || !preview;
+        if (entry.enabled) text = `⚠️ Mục này đang bật, thường là thiết lập truyện chứ không phải prompt. Hãy kiểm tra xem có chọn nhầm không. ${text}`;
+    } else if (key && loaded) {
+        warn = true;
+        text = `⚠️ Không thấy từ khoá “${key}” trong worldbook nhân vật. RUBY sẽ tìm tiếp trong worldbook trò chuyện.`;
+    }
+    hint.textContent = text;
+    hint.style.display = text ? '' : 'none';
+    hint.style.background = warn ? 'var(--ra-tone-warn)' : '';
 }
 
 function renderRefPool() {
@@ -2596,8 +2647,11 @@ function applyRefFilter(container, text) {
 
 function applyPromptFilter(select, text) {
     select.querySelectorAll('option').forEach((opt) => {
-        if (opt.value === '' || opt.selected) { opt.hidden = false; return; }
-        opt.hidden = !matchesSearch(opt.textContent, text);
+        if ((opt.value === '' && !opt.disabled) || opt.selected) { opt.hidden = false; return; }
+        opt.hidden = !matchesSearch(opt.dataset.search || opt.textContent, text);
+    });
+    select.querySelectorAll('optgroup').forEach((group) => {
+        group.hidden = [...group.children].every((opt) => opt.hidden);
     });
 }
 
@@ -2750,21 +2804,10 @@ function renderTaskSlots() {
         return;
     }
 
-    const promptOptions = promptSelectableKeys(ui.scannedKeys || []);
-    const promptOptionSet = new Set(promptOptions.map((k) => String(k)));
-    const refNormSet = new Set((ui.refs || []).map((ref) => normalizeKeyword(ref?.entryKey || '')).filter(Boolean));
-
     container.innerHTML = ui.tasks.map((task) => {
         const positions = activePositionsOf(task);
         const positionsStr = positions.join(',') || '';
         const currentPrompt = String(task.promptKey || '').trim();
-        const currentAllowed = !!currentPrompt && !refNormSet.has(normalizeKeyword(currentPrompt));
-        let promptOptionsHtml = '<option value="">Hãy chọn từ khoá (quét trước)</option>';
-        if (currentAllowed && !promptOptionSet.has(currentPrompt)) {
-            promptOptionsHtml += `<option value="${h(currentPrompt)}" selected>${h(currentPrompt)} (hiện tại)</option>`;
-        }
-        promptOptionsHtml += promptOptions.map((k) => `<option value="${h(k)}" ${currentPrompt === k ? 'selected' : ''}>${h(k)}</option>`).join('');
-
         return `
         <div class="task-card ${task.enabled ? '' : 'disabled'} ${ui.expandedTasks.has(task.id) ? '' : 'collapsed'}" data-id="${task.id}">
             <div class="task-card-header">
@@ -2780,10 +2823,11 @@ function renderTaskSlots() {
                     <span class="form-label">Mục prompt</span>
                     <span class="form-value" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <input type="text" class="task-prompt-filter w250" data-id="${task.id}" value="${h(ui.taskPromptFilters[task.id] || '')}" placeholder="🔍 Lọc mục (không cần gõ dấu)...">
-                        <select class="task-prompt-select w250" data-id="${task.id}">${promptOptionsHtml}</select>
-                        <button type="button" class="btn outline small task-scan-prompt" data-id="${task.id}">🔍 Quét từ khoá</button>
+                        <select class="task-prompt-select w250" data-id="${task.id}">${promptOptionsHtml(currentPrompt)}</select>
+                        <button type="button" class="btn outline small task-scan-prompt" data-id="${task.id}">🔍 Quét lại mục</button>
                     </span>
                 </div>
+                <div class="tip task-prompt-hint" data-id="${task.id}" style="display:none;margin-top:0;padding:6px 8px;font-size:11px;"></div>
                 <div class="form-row">
                     <span class="form-label">Mục đầu ra</span>
                     <input class="task-output w250" data-id="${task.id}" value="${h(task.outputKey || '')}" placeholder="Từ khoá worldbook">
@@ -2917,24 +2961,15 @@ function renderTaskSlots() {
         on(btn, 'click', async () => {
             const id = parseInt(btn.dataset.id, 10);
             if (isNaN(id)) return;
-            const sel = container.querySelector(`.task-prompt-select[data-id="${id}"]`);
-            if (!sel) return;
             try {
-                const oldText = btn.textContent;
                 btn.disabled = true;
                 btn.textContent = 'Đang quét...';
-                const keys = await ensureScannedKeys();
-                const availableKeys = promptSelectableKeys(keys);
-                const task = ui.tasks.find((t) => t.id === id);
-                const current = String(task?.promptKey || sel.value || '').trim();
-                sel.innerHTML = '<option value="">Hãy chọn từ khoá...</option>' + availableKeys.map((k) => `<option value="${h(k)}">${h(k)}</option>`).join('');
-                sel.value = (current && availableKeys.includes(current)) ? current : '';
-                sel.disabled = availableKeys.length === 0;
-                btn.textContent = oldText;
+                await reloadPromptEntries();
+                window.toastr?.success?.(`✅ Đã đọc lại ${ui.promptEntries.length} mục`);
             } catch (e) {
                 window.toastr?.error?.(`Quét thất bại: ${e.message}`);
-                btn.textContent = '🔍 Quét từ khoá';
             } finally {
+                btn.textContent = '🔍 Quét lại mục';
                 btn.disabled = false;
             }
         });
@@ -3016,8 +3051,15 @@ function renderTaskSlots() {
             if (select) applyPromptFilter(select, input.value);
         });
         const select = container.querySelector(`.task-prompt-select[data-id="${id}"]`);
-        if (select) applyPromptFilter(select, ui.taskPromptFilters[id] || '');
+        if (!select) return;
+        applyPromptFilter(select, ui.taskPromptFilters[id] || '');
+        renderPromptHint(id, select.value);
+        on(select, 'change', () => renderPromptHint(id, select.value));
     });
+    if (ui.promptEntries === null) {
+        ui.promptEntries = undefined; // đang đọc, tránh gọi lặp
+        reloadPromptEntries().catch((e) => log(`prompt entries not loaded: ${e?.message || e}`));
+    }
 
     updateRefCheckboxes();
 }

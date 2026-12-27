@@ -776,6 +776,37 @@ export function extractEntryKeywords(entry) {
     return [...new Set(out)];
 }
 
+/**
+ * Danh sách mục để chọn làm prompt: mỗi mục một dòng, thay vì mỗi từ khoá một dòng.
+ * key là từ khoá mà findEntry() dùng sẽ trả về đúng mục này; null nếu mục không có từ khoá riêng nên chưa chọn được.
+ */
+export function listPromptEntries(entries) {
+    const owner = new Map(); // findEntry() lấy mục đầu tiên khớp từ khoá
+    const list = Object.entries(entries || {}).map(([uid, entry]) => {
+        const keys = entryKeys(entry);
+        for (const key of keys) if (!owner.has(key)) owner.set(key, uid);
+        return { uid, entry, keys };
+    });
+    return list
+        .filter(({ entry }) => !String(entry?.comment || '').includes('TavernDB-ACU-'))
+        .map(({ uid, entry, keys }) => {
+            const own = keys.filter((key) => owner.get(key) === uid);
+            return {
+                key: own[0] ?? null,
+                keys: own,
+                title: String(entry?.comment || '').trim() || own[0] || `Mục #${uid}`,
+                enabled: !entry?.disable,
+                content: String(entry?.content || ''),
+            };
+        });
+}
+
+export async function readPromptEntries(bookName) {
+    const c = ctx();
+    if (!bookName || typeof c?.loadWorldInfo !== 'function') throw new Error('world info API unavailable');
+    return listPromptEntries((await c.loadWorldInfo(bookName))?.entries);
+}
+
 export async function scanBookKeys(bookName) {
     const c = ctx();
     if (!bookName || typeof c?.loadWorldInfo !== 'function') throw new Error('world info API unavailable');
