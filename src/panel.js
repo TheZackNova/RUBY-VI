@@ -535,7 +535,7 @@ function buildShellHtml() {
                         <div class="form-header red" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
                             <span>■ Nguồn tóm tắt</span>
                             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;font-weight:400;letter-spacing:0;color:#fff;user-select:none;white-space:nowrap;"
-                                   title="Công tắc giới hạn ký tự toàn cục: không tích = giới hạn mặc định 200.000 ký tự (phần vượt bị cắt bỏ ở cuối); tích = không giới hạn, tiêm đủ toàn bộ chính văn. Chỉ áp dụng cho chính văn trò chuyện — mục tham khảo và kết quả phân tích cũ luôn được giữ nguyên">
+                                   title="Công tắc giới hạn ký tự toàn cục: không tích = giới hạn mặc định 600.000 ký tự (phần vượt bị cắt bỏ ở cuối); tích = không giới hạn, tiêm đủ toàn bộ chính văn. Chỉ áp dụng cho chính văn trò chuyện — mục tham khảo và kết quả phân tích cũ luôn được giữ nguyên">
                                 <input type="checkbox" id="ra_unlimited_chars"> ♾️ Không giới hạn ký tự
                             </label>
                         </div>
@@ -553,7 +553,7 @@ function buildShellHtml() {
                                 ① Đọc bản tóm tắt có cấu trúc mà công cụ tóm tắt ghi vào metadata trò chuyện (chỉ đọc, không sửa dữ liệu tóm tắt)<br>
                                 ② Các tầng từ dấu đọc → mốc tóm tắt → thay bằng văn bản tóm tắt (khi bật, cửa sổ đọc không còn giới hạn 20 tầng)<br>
                                 ③ Mốc tóm tắt → tầng mới nhất → vẫn đọc nguyên văn phần mới<br>
-                                ④ “Tóm tắt + chính văn mới” gộp lại mặc định tối đa 200.000 ký tự (có thể tích “♾️ Không giới hạn ký tự” cạnh tiêu đề “■ Nguồn tóm tắt” để tắt); mục tham khảo và tham chiếu kết quả phân tích không bị ảnh hưởng<br>
+                                ④ “Tóm tắt + chính văn mới” gộp lại mặc định tối đa 600.000 ký tự (có thể tích “♾️ Không giới hạn ký tự” cạnh tiêu đề “■ Nguồn tóm tắt” để tắt); mục tham khảo và tham chiếu kết quả phân tích không bị ảnh hưởng<br>
                                 ⑤ Chưa cài công cụ tóm tắt hoặc cuộc trò chuyện chưa có dữ liệu tóm tắt → tự quay về chế độ nguyên văn (có báo trong console)
                             </div>
                         </div>
@@ -606,14 +606,14 @@ function buildShellHtml() {
                         <div class="form-header blue">■ Biến có sẵn của hệ thống</div>
                         <div class="form-body">
                             <div class="status-box">
-                                <div><code>{{recentMessages}}</code> → Mỗi nhiệm vụ tự ghi tầng đã đọc, lần sau chỉ đọc tầng mới chưa đọc (kể cả chính văn bị ẩn), mỗi lần tối đa 20 tầng; chính văn mỗi lần mặc định tối đa <strong>200.000 ký tự</strong> (tích “♾️ Không giới hạn ký tự” cạnh tiêu đề trang “Nguồn tóm tắt” để tắt), phần vượt bị cắt bỏ ở cuối</div>
+                                <div><code>{{recentMessages}}</code> → Mỗi nhiệm vụ tự ghi tầng đã đọc, lần sau chỉ đọc tầng mới chưa đọc (kể cả chính văn bị ẩn), mỗi lần tối đa 20 tầng; chính văn mỗi lần mặc định tối đa <strong>600.000 ký tự</strong> (tích “♾️ Không giới hạn ký tự” cạnh tiêu đề trang “Nguồn tóm tắt” để tắt), phần vượt bị cắt bỏ ở cuối</div>
                                 <div><code>{{CHAR_NAME}}</code> → Tên nhân vật cấu hình ở trên</div>
                                 <div style="margin-top:8px;color:var(--ra-text);">Biến đầu ra của nhiệm vụ: {{task_ID-nhiệm-vụ_Output}} (ví dụ {{task_1_Output}})</div>
                             </div>
                             <div class="tip" style="margin-top:8px;">
                                 💡 <strong>Cơ chế đọc phần mới</strong>: mỗi nhiệm vụ phân tích giữ “dấu đọc” riêng (lưu trong metadata trò chuyện).<br>
                                 Mỗi lần kích hoạt chỉ đọc <u>tầng mới</u> sau lần trước (kể cả chính văn bị SillyTavern ẩn), đã đọc thì không đọc lại, mỗi lần tối đa 20 tầng gần nhất.<br>
-                                ⚠️ Khi chính văn đầu vào một lần vượt <strong>200.000 ký tự</strong> thì dừng, phần còn lại bị bỏ (giữ phần đầu); tích “♾️ Không giới hạn ký tự” cạnh tiêu đề trang “Nguồn tóm tắt” để tắt giới hạn này. Giới hạn chỉ áp dụng cho chính văn trò chuyện — mục tham khảo và kết quả phân tích cũ được giữ nguyên, không bao giờ mất vì cắt.<br>
+                                ⚠️ Khi chính văn đầu vào một lần vượt <strong>600.000 ký tự</strong> thì dừng, phần còn lại bị bỏ (giữ phần đầu); tích “♾️ Không giới hạn ký tự” cạnh tiêu đề trang “Nguồn tóm tắt” để tắt giới hạn này. Giới hạn chỉ áp dụng cho chính văn trò chuyện — mục tham khảo và kết quả phân tích cũ được giữ nguyên, không bao giờ mất vì cắt.<br>
                                 Thoát ra vào lại sẽ đọc tiếp từ dấu đọc; cuộc trò chuyện mới thì đọc 20 tầng gần nhất. Dấu đọc của các nhiệm vụ không ảnh hưởng nhau.
                             </div>
                         </div>
@@ -1821,7 +1821,7 @@ function wirePlayerSections() {
         withConfigData((d) => { d.unlimitedInputChars = e.target.checked; });
         window.toastr?.success?.(e.target.checked
             ? 'Đã bật không giới hạn ký tự: chính văn không bị cắt, tiêm đủ toàn bộ'
-            : 'Đã tắt không giới hạn ký tự: về giới hạn mặc định 200.000 ký tự (phần vượt bị cắt bỏ ở cuối)');
+            : 'Đã tắt không giới hạn ký tự: về giới hạn mặc định 600.000 ký tự (phần vượt bị cắt bỏ ở cuối)');
     });
     on($('ra_director_reset'), 'click', async () => {
         if (!window.confirm('Xoá kế hoạch đạo diễn hiện tại và xếp lịch lại ngay?\nMọi nhiệm vụ chờ của kế hoạch cũ bị huỷ, đạo diễn lập lại theo chính văn hiện tại.')) return;

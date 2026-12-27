@@ -68,7 +68,7 @@ export const makeDefaultConfigData = () => ({
     charName: '',
     customContentTags: [],
     summaryProvider: '',
-    // 全局字符上限开关：false=默认 20 万上限；true=无上限（正文永不截断）
+    // 全局字符上限开关：false=默认 60 万上限；true=无上限（正文永不截断）
     unlimitedInputChars: false,
     // 格式保护：注入到消息显示层（extra.display_text）的锚点标签列表，API 不可见；显示正则匹配同名 <标签>
     formatMarks: [],
@@ -230,7 +230,7 @@ export function normalizeConfigData(raw) {
         : [];
     // 总结接口：''=关闭；'littlewhitebox'=小白x；'shujuku'=龙血玄黄·数据库；'yuzuki'=柚月记忆表；'baibaibook'=柏宝书
     result.summaryProvider = ['littlewhitebox', 'shujuku', 'yuzuki', 'baibaibook'].includes(data.summaryProvider) ? data.summaryProvider : '';
-    // 全局字符上限开关：勾选（true）=无上限；未勾选默认 20 万
+    // 全局字符上限开关：勾选（true）=无上限；未勾选默认 60 万
     result.unlimitedInputChars = data.unlimitedInputChars === true;
     // 柚月记忆表：剧情摘要时间线是否随记忆总结一并注入（默认开）
     result.yuzukiIncludePlot = data.yuzukiIncludePlot !== false;

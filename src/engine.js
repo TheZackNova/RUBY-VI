@@ -1263,7 +1263,7 @@ export async function runPipeline(taskBatch) {
                     inc.text = filteredText;
                 }
 
-                // 全局字符上限：默认 20 万，只截断对话正文（保留靠前部分、抛弃后续剩余正文）；
+                // 全局字符上限：默认 60 万，只截断对话正文（保留靠前部分、抛弃后续剩余正文）；
                 // 玩家面板勾选"无字符上限"后传 Infinity，正文永不截断。
                 // 参考条目池与历史分析输出在下方组装阶段追加，从不参与此上限，绝不因截断丢失。
                 const capped = reader.capText(inc.text, cfgData.unlimitedInputChars ? Infinity : undefined);

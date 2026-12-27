@@ -7,7 +7,7 @@ Tài liệu gốc đầy đủ bằng tiếng Trung: [README.zh-CN.md](README.zh
 ## Tính năng chính
 
 - **Theo dõi nền:** sau mỗi phản hồi AI, RUBY tính vị trí trong chu kỳ và tự chạy nhiệm vụ đến hạn, không chặn hội thoại.
-- **Đọc phần mới:** mỗi nhiệm vụ có dấu đọc riêng, chỉ đọc tầng chưa đọc, tối đa 20 tầng và 200.000 ký tự mỗi lần (tắt giới hạn ký tự ở trang Nguồn tóm tắt).
+- **Đọc phần mới:** mỗi nhiệm vụ có dấu đọc riêng, chỉ đọc tầng chưa đọc, tối đa 20 tầng và 600.000 ký tự mỗi lần (tắt giới hạn ký tự ở trang Nguồn tóm tắt).
 - **Chế độ đạo diễn:** một AI đạo diễn tự xếp lịch nhiệm vụ cho từng chu kỳ theo diễn biến truyện.
 - **Nguồn tóm tắt:** dùng bản tóm tắt của 小白x, Long Huyết Huyền Hoàng · Cơ sở dữ liệu, yuzuki-Memory hoặc BaiBaiBook thay cho nguyên văn cũ.
 - **Hồ sơ phân tích:** xem kết quả theo nhóm Có mặt / Lịch sử / Cố định, chạy lại từng mục.

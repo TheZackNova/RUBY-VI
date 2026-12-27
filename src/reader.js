@@ -4,7 +4,9 @@ import { resolveConfig } from './config.js';
 
 const BOOKMARK_NS = 'RubyAnalyzer';
 export const MAX_READ_FLOORS = 20;
-export const MAX_INPUT_CHARS = 200000;
+// Các mức ký tự ở tệp này gấp 3 bản gốc tiếng Trung: một token tiếng Việt dài khoảng 3 ký tự, tiếng Trung khoảng 1,
+// nên 600.000 ký tự tiếng Việt tốn lượng token gần bằng 200.000 ký tự tiếng Trung.
+export const MAX_INPUT_CHARS = 600000;
 
 /**
  * 剥离格式保护锚点（正文前后 <标签>）：锚点写在正文里（见 engine.syncFormatMark），
@@ -28,7 +30,7 @@ function stripFormatMarks(text) {
     return out;
 }
 
-// 全局字符上限：默认 20 万；玩家面板勾选"无字符上限"后引擎传 Infinity（永不截断）
+// 全局字符上限：默认 60 万；玩家面板勾选"无字符上限"后引擎传 Infinity（永不截断）
 export function capText(text, limit = MAX_INPUT_CHARS) {
     const s = String(text || '');
     if (s.length <= limit) return { text: s, truncated: 0 };
@@ -410,7 +412,7 @@ const SHUJUKU_NON_TABLE_FIELDS = new Set([
     'TavernDB_ACU_LocalMessageAnchor',
     'TavernDB_ACU_NativeSwipeState',
 ]);
-const SHUJUKU_MAX_TOTAL_CHARS = 60000;
+const SHUJUKU_MAX_TOTAL_CHARS = 180000;
 
 const isShujukuTableField = (message, key) => {
     if (!key.startsWith('TavernDB_ACU_') || SHUJUKU_NON_TABLE_FIELDS.has(key)) return false;
@@ -614,8 +616,8 @@ export async function getShujukuSummary(books) {
 
 const YUZUKI_SUMMARY_TABLE_ID = 'memory_summary';
 const YUZUKI_PLOT_TABLE_ID = 'plot_summary';
-const YUZUKI_MAX_RECORD_CHARS = 600;
-const YUZUKI_MAX_TOTAL_CHARS = 30000;
+const YUZUKI_MAX_RECORD_CHARS = 1800;
+const YUZUKI_MAX_TOTAL_CHARS = 90000;
 const YUZUKI_MAX_PLOT_LINES = 60;
 
 function yuzukiState() {
@@ -744,7 +746,7 @@ export function getYuzukiStatus() {
 // 快照的 point.floor（零基 mesid）与小白x lastSummarizedMesId 同语义，
 // 直接进引擎的 ordinalForIndex 转换为 AI 楼层序数。
 
-const BAIBAIBOOK_MAX_TOTAL_CHARS = 40000;
+const BAIBAIBOOK_MAX_TOTAL_CHARS = 120000;
 
 const AFFINITY_INNER_LABELS = {
     '-2': 'cực kỳ ác cảm', '-1': 'không thích', '0': 'không rõ yêu ghét', '1': 'có thiện cảm', '2': 'tình cảm sâu đậm',

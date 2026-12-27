@@ -124,3 +124,14 @@ test('mặc định tiếng Trung chưa sửa thì lên bản tiếng Việt; th
     assert.equal(findShadowingKey(BUILTIN_REFERENCES[0], ['thư viện ràng buộc']), 'thư viện ràng buộc');
     assert.equal(findShadowingKey(BUILTIN_REFERENCES[0], ['约束库']), '约束库');
 });
+
+test('giới hạn chính văn đủ cho 20 tầng truyện tiếng Việt dài, số trong giao diện khớp với code', async () => {
+    const { MAX_INPUT_CHARS, capText } = await import('../src/reader.js');
+    assert.equal(capText('a'.repeat(20 * 19000)).truncated, 0);
+    assert.equal(capText('a'.repeat(MAX_INPUT_CHARS + 5)).truncated, 5);
+    const { readFile } = await import('node:fs/promises');
+    const panel = await readFile(new URL('../src/panel.js', import.meta.url), 'utf8');
+    const shown = panel.match(/\d{3}\.000(?= ký tự)/g);
+    assert.ok(shown.length >= 5);
+    assert.ok(shown.every((value) => Number(value.replace('.', '')) === MAX_INPUT_CHARS));
+});
