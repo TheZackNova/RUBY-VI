@@ -1,4 +1,4 @@
-import { clipEnd, clipStart } from './vi-text.js';
+import { clipEnd, clipStart, nfc } from './vi-text.js';
 import { ctx, log } from './env.js';
 import { resolveConfig } from './config.js';
 
@@ -396,15 +396,36 @@ const SHUJUKU_SKIP_COMMENTS = new Set([
     'TavernDB-ACU-MemoryEnd',
     'TavernDB-ACU-ImportantPersonsIndex',
 ]);
+// Hậu tố mục phụ của một nhóm xuất: tên gốc tiếng Trung và tên trong bản Việt hoá (src/shared/builtin-names.js bên đó)
+const SHUJUKU_AUX_SUFFIXES = [
+    ['-表头', 'header'], ['-Tiêu đề', 'header'],
+    ['-包裹-上', 'wrapperBefore'], ['-Bao-trên', 'wrapperBefore'],
+    ['-包裹-下', 'wrapperAfter'], ['-Bao-dưới', 'wrapperAfter'],
+];
+// Các trường này là cấu hình hoặc dữ liệu tạm (cấu hình được ghi ngay lên tin nhắn đầu), không chứng tỏ tầng đó đã điền bảng
+const SHUJUKU_NON_TABLE_FIELDS = new Set([
+    'TavernDB_ACU_ScopedConfig',
+    'TavernDB_ACU_InternalSheetGuide',
+    'TavernDB_ACU_TableHeaderGuide',
+    'TavernDB_ACU_LocalMessageAnchor',
+    'TavernDB_ACU_NativeSwipeState',
+]);
 const SHUJUKU_MAX_TOTAL_CHARS = 60000;
 
-/** 数据库已处理到的最后消息索引（消息上出现 TavernDB_ACU_* 字段即被处理过） */
+const isShujukuTableField = (message, key) => {
+    if (!key.startsWith('TavernDB_ACU_') || SHUJUKU_NON_TABLE_FIELDS.has(key)) return false;
+    const value = message[key];
+    // Xoá bảng có thể để lại vỏ rỗng
+    return !!value && value !== '{}' && !(typeof value === 'object' && Object.keys(value).length === 0);
+};
+
+/** 数据库已处理到的最后消息索引（消息上出现 TavernDB_ACU_* 表格数据字段即被处理过，配置类字段不算） */
 export function getShujukuBoundary() {
     const c = ctx();
     const chat = c?.chat || [];
     for (let i = chat.length - 1; i >= 0; i--) {
         const m = chat[i];
-        if (m && typeof m === 'object' && Object.keys(m).some((k) => k.startsWith('TavernDB_ACU_'))) {
+        if (m && typeof m === 'object' && Object.keys(m).some((k) => isShujukuTableField(m, k))) {
             return i;
         }
     }
@@ -448,7 +469,7 @@ export async function getShujukuSummary(books) {
         } catch { /* book unreadable */ }
         if (!data?.entries) continue;
         for (const e of Object.values(data.entries)) {
-            const comment = String(e?.comment || '').trim();
+            const comment = nfc(e?.comment || '').trim();
             if (!comment) continue;
             // 隔离组（ACU-[code]- 前缀）与外部导入批次不属于默认数据视图，跳过防串组
             if (SHUJUKU_ISOLATION_RE.test(comment) || comment.startsWith(SHUJUKU_IMPORT_PREFIX)) continue;
@@ -493,14 +514,11 @@ export async function getShujukuSummary(books) {
                 let base = rest;
                 let kind = 'whole';
                 let idx = 0;
-                if (rest.endsWith('-表头')) {
-                    base = rest.slice(0, -3);
-                    kind = 'header';
-                } else if (rest.endsWith('-包裹-上')) {
-                    base = rest.slice(0, -5);
-                    kind = 'wrapperBefore';
-                } else if (rest.endsWith('-包裹-下')) {
-                    continue; // 纯收尾包裹文本，无信息量
+                const aux = SHUJUKU_AUX_SUFFIXES.find(([suffix]) => rest.endsWith(suffix));
+                if (aux) {
+                    if (aux[1] === 'wrapperAfter') continue; // 纯收尾包裹文本，无信息量
+                    base = rest.slice(0, -aux[0].length);
+                    kind = aux[1];
                 } else {
                     const rm = rest.match(SHUJUKU_ROW_TAIL_RE);
                     if (rm) {
