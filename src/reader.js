@@ -444,6 +444,31 @@ function shujukuExtractHeaderLine(content) {
     return '';
 }
 
+// Mã chỉ mục (AM0001...) chỉ để cơ sở dữ liệu tự tra; đưa vào phân tích thì AI chép nguyên vào kết quả.
+const SHUJUKU_INDEX_COLUMNS = new Set(['Mã chỉ mục', '编码索引']);
+const SHUJUKU_CODE_RE = /[ \t]*[(（[]?(?<![\p{L}\p{N}_])AM\d{3,}(?![\p{L}\p{N}_])[)）\]]?/gu;
+
+export function stripShujukuCodes(text) {
+    let column = -1;
+    let width = 0;
+    return String(text || '').split('\n').map((line) => {
+        const row = line.trim();
+        if (!/^\|.*\|$/.test(row)) {
+            column = -1;
+            return line.replace(SHUJUKU_CODE_RE, '');
+        }
+        const cells = row.slice(1, -1).split('|');
+        const header = cells.findIndex((cell) => SHUJUKU_INDEX_COLUMNS.has(nfc(cell).trim()));
+        if (header >= 0) {
+            column = header;
+            width = cells.length;
+        }
+        // Nội dung ô có thể chứa dấu "|" làm lệch số cột; khi đó chỉ bỏ ô chắc chắn là mã
+        if (column >= 0 && (cells.length === width || /^\s*AM\d+\s*$/.test(cells[column] ?? ''))) cells.splice(column, 1);
+        return `|${cells.join('|').replace(SHUJUKU_CODE_RE, '')}|`;
+    }).join('\n');
+}
+
 /**
  * 读取 龙血玄黄·数据库的世界书可读条目并组装总结文本。
  * @param {string[]} books 世界书名列表（角色世界书 + 聊天世界书）
@@ -559,7 +584,7 @@ export async function getShujukuSummary(books) {
     const assemble = () => {
         const sections = [];
         const push = (title, lines) => {
-            const body = lines.filter(Boolean).join('\n').trim();
+            const body = stripShujukuCodes(lines.filter(Boolean).join('\n')).trim();
             if (body) sections.push(`【${title}】\n${body}`);
         };
         if (outline) push('Long Huyết Huyền Hoàng · CSDL · đại cương cốt truyện', [outline]);

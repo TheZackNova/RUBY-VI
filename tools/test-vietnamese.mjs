@@ -136,12 +136,10 @@ test('giới hạn chính văn đủ cho 20 tầng truyện tiếng Việt dài,
     assert.ok(shown.every((value) => Number(value.replace('.', '')) === MAX_INPUT_CHARS));
 });
 
-test('jailbreak mặc định không áp bố cục riêng lên nhiệm vụ; bản tiếng Việt đầu tiên tự nâng cấp', async () => {
-    const { VIETNAMESE_V1_ITEMS } = await import('../src/jailbreak.js');
-    const text = DEFAULT_JAILBREAK_ITEMS.map((item) => item.content).join('\n');
-    assert.doesNotMatch(text, /^\d+\. /m);
-    assert.match(text, /Giới hạn về số người, số dòng, số chữ trong prompt phân tích là bắt buộc/);
-    const upgraded = migrateLegacyItems(VIETNAMESE_V1_ITEMS);
-    assert.equal(upgraded.migrated, true);
-    assert.equal(upgraded.items[0].content, DEFAULT_JAILBREAK_ITEMS[0].content);
+test('jailbreak mặc định là bản dịch gốc; bản thử nghiệm đã lưu tự về mặc định', async () => {
+    const { VIETNAMESE_V2_ITEMS } = await import('../src/jailbreak.js');
+    assert.match(DEFAULT_JAILBREAK_ITEMS[0].content, /1\. Diễn biến chính văn\n2\. Động thái nhân vật/);
+    const restored = migrateLegacyItems(VIETNAMESE_V2_ITEMS);
+    assert.equal(restored.migrated, true);
+    assert.equal(restored.items[0].content, DEFAULT_JAILBREAK_ITEMS[0].content);
 });
