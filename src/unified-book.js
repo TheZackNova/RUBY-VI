@@ -69,7 +69,7 @@ let syncTimer = null;
 let initialized = false;
 let lastStatus = {
     state: 'idle',
-    message: '等待进入聊天',
+    message: 'Chờ vào cuộc trò chuyện',
     chatKey: '',
     entryCount: 0,
     updatedAt: 0,
@@ -115,7 +115,7 @@ export function getChatInfo(c) {
         const grp = Array.isArray(info.groups) ? info.groups.find((g) => g?.id === info.groupId) : null;
         return {
             chatKey: `group:${info.groupId}:${info.chatId || ''}`,
-            charName: grp?.name || '群聊',
+            charName: grp?.name || 'Trò chuyện nhóm',
             chatId: String(info.chatId || info.groupId || ''),
             avatar: '',
             isGroup: true,
@@ -125,7 +125,7 @@ export function getChatInfo(c) {
     if (info.characterId !== undefined && info.characterId !== null && info.chatId) {
         const ch = info.characters?.[info.characterId];
         const avatar = ch?.avatar || String(info.characterId);
-        const charName = info.name2 || ch?.name || '未命名角色';
+        const charName = info.name2 || ch?.name || 'Nhân vật chưa đặt tên';
         return {
             chatKey: `char:${avatar}:${info.chatId}`,
             charName: String(charName),
@@ -138,7 +138,7 @@ export function getChatInfo(c) {
     if (info.chatId) {
         return {
             chatKey: `chat:${info.chatId}`,
-            charName: String(info.name2 || '当前聊天'),
+            charName: String(info.name2 || 'Cuộc trò chuyện hiện tại'),
             chatId: String(info.chatId),
             avatar: '',
             isGroup: false,
@@ -245,7 +245,7 @@ export function normalizeEntriesList(entries) {
                 ? e.key.map((k) => String(k || '').trim()).filter(Boolean)
                 : String(e.key || '').split(',').map((k) => k.trim()).filter(Boolean);
             const comment = String(e.comment || '').trim();
-            const title = comment || keysArr[0] || `条目 #${uid}`;
+            const title = comment || keysArr[0] || `Mục #${uid}`;
             const content = String(e.content || '');
             const disabled = Boolean(e.disable);
             const constant = Boolean(e.constant);
@@ -261,7 +261,7 @@ export function normalizeEntriesList(entries) {
                 order,
             };
         })
-        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'zh-Hans-CN'));
+        .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'vi'));
 }
 
 export function countEntries(entries) {
@@ -299,7 +299,7 @@ export function removeIndexRecord(chatKey) {
 
 function toast(msg, type = 'info') {
     const t = typeof window !== 'undefined' ? window.toastr : null;
-    if (t && typeof t[type] === 'function') t[type](msg, 'RUBY 统一世界书', { timeOut: 2800 });
+    if (t && typeof t[type] === 'function') t[type](msg, 'RUBY Worldbook hợp nhất', { timeOut: 2800 });
     else log(`[unified] ${type}: ${msg}`);
 }
 
@@ -457,7 +457,7 @@ function cleanupRubyRegistryBook(bookName) {
 export async function deleteWorldBook(bookName) {
     if (!bookName || bookName === cfg.bookName) return false;
     const bound = String(ctx()?.chatMetadata?.world_info || '').trim();
-    if (bound === bookName) throw new Error('当前聊天正在使用这本世界书，已跳过删除');
+    if (bound === bookName) throw new Error('Cuộc trò chuyện hiện tại đang dùng worldbook này, đã bỏ qua việc xoá');
     await apiPost('/api/worldinfo/delete', { name: bookName });
     cleanupRubyRegistryBook(bookName);
     const c = ctx();
@@ -485,12 +485,12 @@ export async function activateCurrentChat(reason = 'chat_changed') {
         if (c0?.chatMetadata && String(c0.chatMetadata.world_info || '').trim() === cfg.bookName) {
             await detachCurrentSaveToStandaloneBook();
         }
-        setStatus({ state: 'disabled', message: '单书热切换已关闭（使用每聊天独立书）', chatKey: targetKey });
+        setStatus({ state: 'disabled', message: 'Đã tắt chuyển nóng một sách (mỗi cuộc trò chuyện dùng sách riêng)', chatKey: targetKey });
         return;
     }
     if (!c0 || !targetKey || !c0.chatMetadata) {
         activeChatKey = '';
-        setStatus({ state: 'idle', message: '当前未打开具体聊天', chatKey: '', entryCount: 0 });
+        setStatus({ state: 'idle', message: 'Hiện chưa mở cuộc trò chuyện cụ thể', chatKey: '', entryCount: 0 });
         return;
     }
 
@@ -502,7 +502,7 @@ export async function activateCurrentChat(reason = 'chat_changed') {
         activeChatKey = '';
         setStatus({
             state: 'protected',
-            message: `已保护自定义聊天书：${currentBound}`,
+            message: `Đã bảo vệ sách trò chuyện tuỳ chỉnh: ${currentBound}`,
             chatKey: targetKey,
             entryCount: 0,
         });
@@ -602,26 +602,26 @@ export async function activateCurrentChat(reason = 'chat_changed') {
                         warn('unified book: delete migrated old book failed', migratedBook, e);
                     }
                 } else {
-                    toast(`旧书「${migratedBook}」已保留：为防丢数据，未通过落盘校验不自动删除`, 'warning');
+                    toast(`Đã giữ sách cũ “${migratedBook}”: để tránh mất dữ liệu, chưa qua kiểm tra ghi thì không tự xoá`, 'warning');
                 }
             }
 
             setStatus({
                 state: 'active',
                 message: migratedBook
-                    ? `已迁移旧书并接入统一槽位（${n} 条${deletedOldOk ? '，旧书已安全清理' : ''}）`
-                    : `已接入统一槽位（${n} 条）`,
+                    ? `Đã chuyển sách cũ và nối vào ô lưu hợp nhất (${n} mục${deletedOldOk ? ', sách cũ đã được dọn an toàn' : ''})`
+                    : `Đã nối vào ô lưu hợp nhất (${n} mục)`,
                 chatKey: targetKey,
                 entryCount: n,
                 updatedAt: snapUpdatedAt,
             });
 
             if (migratedBook && reason !== 'silent') {
-                toast(`已将旧书「${migratedBook}」的 ${n} 条记录迁入当前存档卡带`, 'success');
+                toast(`Đã chuyển ${n} bản ghi của sách cũ “${migratedBook}” vào bản lưu hiện tại`, 'success');
             }
         } catch (e) {
             warn('unified book: activate failed', e);
-            setStatus({ state: 'error', message: `切换失败：${e.message || e}`, chatKey: targetKey });
+            setStatus({ state: 'error', message: `Chuyển thất bại: ${e.message || e}`, chatKey: targetKey });
         } finally {
             setTimeout(() => { isSwapping = false; }, 220);
         }
@@ -662,13 +662,13 @@ export async function syncCurrentSlotFromBook(manual = false) {
         const n = countEntries(entries);
         setStatus({
             state: 'active',
-            message: `已同步当前存档槽位（${n} 条）`,
+            message: `Đã đồng bộ ô lưu của bản lưu hiện tại (${n} mục)`,
             chatKey: targetKey,
             entryCount: n,
             updatedAt: now,
         });
 
-        if (manual) toast(`已同步 ${n} 条记录到当前聊天存档`, 'success');
+        if (manual) toast(`Đã đồng bộ ${n} bản ghi vào bản lưu trò chuyện hiện tại`, 'success');
     });
 }
 
@@ -685,7 +685,7 @@ export async function clearCurrentSlot() {
     const c0 = ctx();
     const targetKey = getChatInfo(c0).chatKey;
     if (!c0 || !targetKey || !c0.chatMetadata) {
-        toast('请先打开一个聊天存档', 'warning');
+        toast('Hãy mở một bản lưu trò chuyện trước', 'warning');
         return;
     }
 
@@ -710,15 +710,15 @@ export async function clearCurrentSlot() {
             upsertIntegrationIndex(c, {}, '', now);
             setStatus({
                 state: 'active',
-                message: '当前存档槽位已清空（0 条）',
+                message: 'Đã xoá trống ô lưu của bản lưu hiện tại (0 mục)',
                 chatKey: targetKey,
                 entryCount: 0,
                 updatedAt: now,
             });
-            toast('当前存档的 RUBY 槽位已清空，其他存档不受影响', 'success');
+            toast('Đã xoá trống ô lưu RUBY của bản lưu hiện tại, các bản lưu khác không bị ảnh hưởng', 'success');
         } catch (e) {
             warn('unified book: clear slot failed', e);
-            toast(`清空失败：${e.message || e}`, 'error');
+            toast(`Xoá trống thất bại: ${e.message || e}`, 'error');
         } finally {
             setTimeout(() => { isSwapping = false; }, 220);
         }
@@ -729,7 +729,7 @@ export async function detachCurrentSaveToStandaloneBook() {
     const c0 = ctx();
     const info = getChatInfo(c0);
     if (!c0 || !info.chatKey || !c0.chatMetadata) {
-        toast('请先打开一个聊天存档', 'warning');
+        toast('Hãy mở một bản lưu trò chuyện trước', 'warning');
         return;
     }
 
@@ -743,7 +743,7 @@ export async function detachCurrentSaveToStandaloneBook() {
                 const live = await readWorldBookEntries(cfg.bookName);
                 if (live !== null) entries = live;
             }
-            const safeChar = info.charName.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 24) || '存档';
+            const safeChar = info.charName.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 24) || 'bản lưu';
             const shortId = info.chatId.replace(/[\\/:*?"<>|]/g, '').trim().slice(-16) || String(Date.now()).slice(-6);
             // 沿用插件「ruby-…·剧情分析」命名族，旧书清理能识别；加「还原」后缀避免覆盖原书
             const standaloneName = `ruby-${safeChar}·剧情分析·${shortId}·还原`;
@@ -758,14 +758,14 @@ export async function detachCurrentSaveToStandaloneBook() {
 
             setStatus({
                 state: 'protected',
-                message: `已还原为独立书：${standaloneName}（${countEntries(entries)} 条）`,
+                message: `Đã trả về sách độc lập: ${standaloneName} (${countEntries(entries)} mục)`,
                 chatKey: info.chatKey,
                 entryCount: countEntries(entries),
             });
-            toast(`已导出并绑定独立世界书「${standaloneName}」`, 'success');
+            toast(`Đã xuất và gắn worldbook độc lập “${standaloneName}”`, 'success');
         } catch (e) {
             warn('unified book: detach failed', e);
-            toast(`还原失败：${e.message || e}`, 'error');
+            toast(`Trả về thất bại: ${e.message || e}`, 'error');
         } finally {
             setTimeout(() => { isSwapping = false; }, 220);
         }
@@ -804,12 +804,12 @@ export async function exportBackupJson() {
     const d = new Date();
     const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
     a.href = url;
-    a.download = `RUBY统一书备份_${stamp}.json`;
+    a.download = `RUBY-sao-luu-sach-hop-nhat_${stamp}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('备份 JSON 已下载', 'success');
+    toast('Đã tải xuống JSON sao lưu', 'success');
 }
 
 export async function importBackupJson(file) {
@@ -818,7 +818,7 @@ export async function importBackupJson(file) {
         const text = await file.text();
         const parsed = JSON.parse(text);
         if (!parsed || parsed.schema !== 'ruby-unified-chatbook-backup') {
-            toast('不是有效的 RUBY 统一书备份文件', 'error');
+            toast('Không phải tệp sao lưu sách hợp nhất RUBY hợp lệ', 'error');
             return;
         }
         if (parsed.cfg && typeof parsed.cfg === 'object') saveCfg(parsed.cfg);
@@ -834,7 +834,7 @@ export async function importBackupJson(file) {
         if (snap && snap.entries && typeof snap.entries === 'object' && c && info.chatKey && c.chatMetadata && cfg.enabled) {
             const cnt = countEntries(snap.entries);
             const ok = window.confirm(
-                `备份里包含「${snap.charName || '存档'}」的 ${cnt} 条分析条目。\n是否将这些条目恢复到当前打开的存档（${info.charName}）中？`
+                `Bản sao lưu có ${cnt} mục phân tích của “${snap.charName || 'bản lưu'}”.\nKhôi phục các mục này vào bản lưu đang mở (${info.charName})?`
             );
             if (ok) {
                 await runSerialized(async () => {
@@ -856,7 +856,7 @@ export async function importBackupJson(file) {
                         upsertIntegrationIndex(c, snap.entries, snap.migratedFrom || '', now);
                         setStatus({
                             state: 'active',
-                            message: `已从备份恢复（${cnt} 条）`,
+                            message: `Đã khôi phục từ bản sao lưu (${cnt} mục)`,
                             chatKey: info.chatKey,
                             entryCount: cnt,
                             updatedAt: now,
@@ -867,10 +867,10 @@ export async function importBackupJson(file) {
                 });
             }
         }
-        toast('备份恢复完成', 'success');
+        toast('Khôi phục bản sao lưu hoàn tất', 'success');
     } catch (e) {
         warn('unified book: import backup failed', e);
-        toast(`恢复失败：${e.message || e}`, 'error');
+        toast(`Khôi phục thất bại: ${e.message || e}`, 'error');
     }
 }
 
@@ -927,7 +927,7 @@ export async function scanOldRubyBooks() {
         }
     }
 
-    return Array.from(bookMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+    return Array.from(bookMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 }
 
 export function initUnifiedBook() {

@@ -25,7 +25,7 @@ test('summary failure falls back to a recoverable index and continues', async ()
     const messages = history(), events = [];
     await compactAgentContext(messages, { summarize: async () => { throw Error('503'); }, onEvent: (e) => events.push(e) });
     assert.equal(events[0].method, 'fallback');
-    assert.match(messages[1].content, /摘要服务不可用/);
+    assert.match(messages[1].content, /Dịch vụ tóm tắt không dùng được/);
     assert.match(messages[1].content, /read_compacted_history/);
 });
 
@@ -73,7 +73,7 @@ test('normalization completes interrupted multi-tool groups without changing sig
     messages[0].tool_calls.push({ id: 'b', function: { name: 'write', arguments: '{}' } });
     const normalized = normalizeAgentHistory(messages);
     assert.equal(normalized.length, 3); assert.equal(normalized[0].tool_calls[0].signature, 'signature-a');
-    assert.match(normalized[2].content, /未知/);
+    assert.match(normalized[2].content, /chưa rõ/);
 });
 
 test('provider context rejection triggers one compaction and retries without reexecuting tools', async () => {

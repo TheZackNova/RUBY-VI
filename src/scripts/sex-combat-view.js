@@ -2,19 +2,19 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&':
 const num = (value, min = 0, max = 100) => Math.max(min, Math.min(max, Number.isFinite(Number(value)) ? Number(value) : 0));
 const stage = (ex) => Math.max(1, Math.min(5, 1 + Math.floor(num(ex) / 20)));
 const levels = [
-    { floor: 100, name: '魅魔' }, { floor: 50, name: '老手' }, { floor: 25, name: '经验' },
-    { floor: 10, name: '新手' }, { floor: 0, name: '处子' },
+    { floor: 100, name: 'Mị ma' }, { floor: 50, name: 'Lão luyện' }, { floor: 25, name: 'Có kinh nghiệm' },
+    { floor: 10, name: 'Tập sự' }, { floor: 0, name: 'Lần đầu' },
 ];
 
 export function renderSexCombatContent(snapshot) {
     const state = snapshot?.state;
     if (!state) {
         const error = snapshot?.error ? `<p class="sc-error">${esc(snapshot.error)}</p>` : '';
-        if (!snapshot?.configured) return `${error}<div class="sc-empty">通用性斗尚未在当前角色卡启用</div>`;
-        if (!(snapshot?.scene?.active || snapshot?.scene?.triggered) || !snapshot?.scene?.valid) return `${error}<div class="sc-empty">未检测到有效的通用性斗启动场景</div>`;
+        if (!snapshot?.configured) return `${error}<div class="sc-empty">Tính đấu dùng chung chưa bật ở thẻ nhân vật hiện tại</div>`;
+        if (!(snapshot?.scene?.active || snapshot?.scene?.triggered) || !snapshot?.scene?.valid) return `${error}<div class="sc-empty">Chưa thấy cảnh khởi động hợp lệ</div>`;
         const names = Array.isArray(snapshot.scene.roster) ? snapshot.scene.roster : [];
-        const waitingPairs = names.length ? names.map((name) => `<section class="sc-pair"><div class="sc-pair-title"><span>${esc(name)}</span><span>等待首轮申报</span></div><div class="sc-track"><div class="sc-user-progress" style="width:0%"></div><div class="sc-rival-progress" style="width:0%"></div></div><div class="sc-distances"><span>你距顶 —</span><span>P 点待首轮初始化</span><span>对手距顶 —</span></div><div class="sc-gauges">${gauge('你', 0)}${gauge(name, 0)}</div></section>`).join('') : '<div class="sc-empty">等待解析在场角色</div>';
-        return `<div class="sc-board"><div class="sc-topline"><div><div class="sc-title">情潮战况</div><div class="sc-subtitle">${esc(snapshot.scene.value || 'NSFWH')} 场景已识别</div></div><div class="sc-round">0<small> / 10 轮</small></div></div>${error}<div class="sc-waiting">等待本楼有效行动报告；收到后初始化 P 点并开始结算。</div><div class="sc-pairs">${waitingPairs}</div><div class="sc-fatigue"><span>疲软倒计时</span><div class="sc-fatigue-track"><div class="sc-fatigue-fill" style="width:0%"></div></div><b>0/10</b></div><div class="sc-level-legend">未登记角色默认经验 ${num(snapshot.defaultExperience, 0, 100)} · ${esc(levels.find((item) => item.floor <= num(snapshot.defaultExperience, 0, 100))?.name || '处子')}</div></div>`;
+        const waitingPairs = names.length ? names.map((name) => `<section class="sc-pair"><div class="sc-pair-title"><span>${esc(name)}</span><span>Chờ khai báo lượt đầu</span></div><div class="sc-track"><div class="sc-user-progress" style="width:0%"></div><div class="sc-rival-progress" style="width:0%"></div></div><div class="sc-distances"><span>Bạn còn cách đỉnh —</span><span>Điểm P chờ khởi tạo ở lượt đầu</span><span>Đối phương còn cách đỉnh —</span></div><div class="sc-gauges">${gauge('Bạn', 0)}${gauge(name, 0)}</div></section>`).join('') : '<div class="sc-empty">Đang chờ đọc nhân vật có mặt</div>';
+        return `<div class="sc-board"><div class="sc-topline"><div><div class="sc-title">Tình hình tình triều</div><div class="sc-subtitle">${esc(snapshot.scene.value || 'NSFWH')} đã nhận ra cảnh</div></div><div class="sc-round">0<small> / 10 lượt</small></div></div>${error}<div class="sc-waiting">Chờ báo cáo hành động hợp lệ của tầng này; nhận được sẽ khởi tạo điểm P và bắt đầu kết toán.</div><div class="sc-pairs">${waitingPairs}</div><div class="sc-fatigue"><span>Đếm ngược kiệt sức</span><div class="sc-fatigue-track"><div class="sc-fatigue-fill" style="width:0%"></div></div><b>0/10</b></div><div class="sc-level-legend">Nhân vật chưa ghi nhận mặc định có kinh nghiệm ${num(snapshot.defaultExperience, 0, 100)} · ${esc(levels.find((item) => item.floor <= num(snapshot.defaultExperience, 0, 100))?.name || 'Lần đầu')}</div></div>`;
     }
     const user = state.user || {};
     const userP = num(state.p);
@@ -30,32 +30,32 @@ export function renderSexCombatContent(snapshot) {
         const rivalEx = num(opponent.ex);
         const userMarker = Math.max(0, Math.min(100, userP));
         const rivalMarker = Math.max(0, Math.min(100, p));
-        return `<section class="sc-pair"><div class="sc-pair-title"><span class="sc-user-label">你 · ${esc(levelName(snapshot, 'user', user.lv))}</span><span class="sc-rival-label">${esc(opponent.name || '对手')} · ${esc(levelName(snapshot, opponent.name, opponent.lv))}</span></div><div class="sc-track"><div class="sc-user-progress" style="width:${userPos}%"></div><div class="sc-rival-progress" style="width:${100 - position}%"></div><i class="sc-p-mark" style="left:${userMarker}%"></i>${p !== userP ? `<i class="sc-p-mark sc-rival-p" style="left:${rivalMarker}%"></i>` : ''}<i class="sc-pointer sc-user-pointer" style="left:${userPos}%">♥</i><i class="sc-pointer sc-rival-pointer" style="left:${position}%">♥</i></div><div class="sc-distances"><span>你距顶 ${userDistance}</span><span>P ${userP}${p !== userP ? ` / ${p}` : ''}</span><span>对手距顶 ${distance}</span></div><div class="sc-gauges">${gauge('你', userEx)}${gauge(opponent.name || '对手', rivalEx)}</div></section>`;
-    }).join('') : '<div class="sc-empty">当前没有仍在场的对手</div>';
+        return `<section class="sc-pair"><div class="sc-pair-title"><span class="sc-user-label">Bạn · ${esc(levelName(snapshot, 'user', user.lv))}</span><span class="sc-rival-label">${esc(opponent.name || 'Đối phương')} · ${esc(levelName(snapshot, opponent.name, opponent.lv))}</span></div><div class="sc-track"><div class="sc-user-progress" style="width:${userPos}%"></div><div class="sc-rival-progress" style="width:${100 - position}%"></div><i class="sc-p-mark" style="left:${userMarker}%"></i>${p !== userP ? `<i class="sc-p-mark sc-rival-p" style="left:${rivalMarker}%"></i>` : ''}<i class="sc-pointer sc-user-pointer" style="left:${userPos}%">♥</i><i class="sc-pointer sc-rival-pointer" style="left:${position}%">♥</i></div><div class="sc-distances"><span>Bạn còn cách đỉnh ${userDistance}</span><span>P ${userP}${p !== userP ? ` / ${p}` : ''}</span><span>Đối phương còn cách đỉnh ${distance}</span></div><div class="sc-gauges">${gauge('Bạn', userEx)}${gauge(opponent.name || 'Đối phương', rivalEx)}</div></section>`;
+    }).join('') : '<div class="sc-empty">Hiện không còn đối phương nào có mặt</div>';
     const round = num(state.round, 0, 10);
     const waiting = round === 0 && Number(state.lastSettledFloor) < Number(state.startFloor)
-        ? '<div class="sc-waiting">NSFWH 场景已识别，等待本楼有效行动报告；当前为 0 / 10 轮。</div>'
+        ? '<div class="sc-waiting">Đã nhận ra cảnh NSFWH, chờ báo cáo hành động hợp lệ của tầng này; hiện là 0 / 10 lượt.</div>'
         : '';
-    const ending = state.ended ? `<div class="sc-ending">${esc(endingName(state.ended.type))}${state.ended.names?.length ? `：${state.ended.names.map(esc).join('、')}` : ''}</div>` : '';
+    const ending = state.ended ? `<div class="sc-ending">${esc(endingName(state.ended.type))}${state.ended.names?.length ? `: ${state.ended.names.map(esc).join(', ')}` : ''}</div>` : '';
     const error = snapshot.error ? `<div class="sc-error">${esc(snapshot.error)}</div>` : '';
     const result = Array.isArray(state.results) && state.results.length ? `<div class="sc-round-result">${state.results.map(esc).join('　·　')}</div>` : '';
     const usersLevel = levelName(snapshot, 'user', user.lv);
-    return `<div class="sc-board"><div class="sc-topline"><div><div class="sc-title">情潮战况</div><div class="sc-subtitle">user · ${esc(usersLevel)} · 兴奋阶段 ${stage(userEx)}</div></div><div class="sc-round ${round >= 9 && !state.ended ? 'danger' : ''}">${round}<small> / 10 轮</small></div></div>${error}${ending}${waiting}<div class="sc-pairs">${pairBars}</div><div class="sc-fatigue"><span>疲软倒计时</span><div class="sc-fatigue-track"><div class="sc-fatigue-fill ${round >= 9 ? 'danger' : round >= 7 ? 'warning' : ''}" style="width:${round * 10}%"></div></div><b>${round}/10</b></div>${result}<div class="sc-level-legend">处子 0 · 新手 10 · 经验 25 · 老手 50 · 魅魔 100　｜　user累计 ${num(snapshot.levels?.user, 0, 100)}</div></div>`;
+    return `<div class="sc-board"><div class="sc-topline"><div><div class="sc-title">Tình hình tình triều</div><div class="sc-subtitle">user · ${esc(usersLevel)} · giai đoạn hưng phấn ${stage(userEx)}</div></div><div class="sc-round ${round >= 9 && !state.ended ? 'danger' : ''}">${round}<small> / 10 lượt</small></div></div>${error}${ending}${waiting}<div class="sc-pairs">${pairBars}</div><div class="sc-fatigue"><span>Đếm ngược kiệt sức</span><div class="sc-fatigue-track"><div class="sc-fatigue-fill ${round >= 9 ? 'danger' : round >= 7 ? 'warning' : ''}" style="width:${round * 10}%"></div></div><b>${round}/10</b></div>${result}<div class="sc-level-legend">Lần đầu 0 · Tập sự 10 · Có kinh nghiệm 25 · Lão luyện 50 · Mị ma 100 | user tích luỹ ${num(snapshot.levels?.user, 0, 100)}</div></div>`;
 }
 
 function gauge(name, experience) {
     const value = num(experience);
-    return `<div class="sc-gauge"><div class="sc-gauge-label"><span>${esc(name)}兴奋</span><b>${value}/100 · 阶段${stage(value)}</b></div><div class="sc-gauge-track"><div class="sc-gauge-fill" style="width:${value}%"></div></div></div>`;
+    return `<div class="sc-gauge"><div class="sc-gauge-label"><span>Hưng phấn của ${esc(name)}</span><b>${value}/100 · giai đoạn ${stage(value)}</b></div><div class="sc-gauge-track"><div class="sc-gauge-fill" style="width:${value}%"></div></div></div>`;
 }
 
 function levelName(snapshot, name, current) {
     const saved = snapshot?.levels?.[name];
     const total = Number.isFinite(Number(saved)) ? Number(saved) : levels[Math.max(0, Math.min(4, Number(current) || 0))].floor;
-    return levels.find((level) => total >= level.floor)?.name || '处子';
+    return levels.find((level) => total >= level.floor)?.name || 'Lần đầu';
 }
 
 function endingName(type) {
-    return ({ user: '用户到达高潮点', opp: '对手到达高潮点', userWin: '全部对手退出', flaccid: '疲软终局', departed: '场景结束' })[type] || '本局结束';
+    return ({ user: 'Người dùng đã đạt đỉnh', opp: 'Đối phương đã đạt đỉnh', userWin: 'Mọi đối phương đã rút', flaccid: 'Kết cục kiệt sức', departed: 'Cảnh kết thúc' })[type] || 'Ván này kết thúc';
 }
 
 export function buildSexCombatDocument(_config = {}) {

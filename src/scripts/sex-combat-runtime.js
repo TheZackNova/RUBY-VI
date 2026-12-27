@@ -18,11 +18,11 @@ const PLACEMENTS = new Map([
     ...ENDINGS.map((name, i) => [KEYS.end + name, { position: 4, depth: 1, order: [894, 890, 895, 893, 892, 891][i] }]),
 ]);
 export const SEX_COMBAT_LEVELS = [
-    { name: '处子', floor: 0, min: 0, charge: 5 },
-    { name: '新手', floor: 10, min: 12, charge: 4 },
-    { name: '经验', floor: 25, min: 25, charge: 3 },
-    { name: '老手', floor: 50, min: 37, charge: 2 },
-    { name: '魅魔', floor: 100, min: 50, charge: 1 },
+    { name: 'Lần đầu', floor: 0, min: 0, charge: 5 },
+    { name: 'Tập sự', floor: 10, min: 12, charge: 4 },
+    { name: 'Có kinh nghiệm', floor: 25, min: 25, charge: 3 },
+    { name: 'Lão luyện', floor: 50, min: 37, charge: 2 },
+    { name: 'Mị ma', floor: 100, min: 50, charge: 1 },
 ];
 const levelIndex = (count) => SEX_COMBAT_LEVELS.reduce((index, level, i) => count >= level.floor ? i : index, 0);
 const stageOf = (ex) => Math.max(1, Math.min(5, 1 + Math.floor(ex / 20)));
@@ -39,8 +39,8 @@ function withTimeout(task, ms, label) {
     let timer;
     const bounded = new Promise((resolve) => {
         timer = setTimeout(() => {
-            warn(`script runtime: ${label} 超过 ${ms}ms，不再等待（不阻断发送，后台继续）`);
-            Promise.resolve(task).catch((e) => warn(`script runtime: ${label} 后台完成失败（不影响宿主）:`, e?.message || e));
+            warn(`script runtime: ${label} quá ${ms}ms, không chờ nữa (không chặn việc gửi, vẫn chạy tiếp ở nền)`);
+            Promise.resolve(task).catch((e) => warn(`script runtime: ${label} chạy nền thất bại (không ảnh hưởng SillyTavern):`, e?.message || e));
             resolve(null);
         }, ms);
     });
@@ -73,7 +73,9 @@ function parseReportBody(body, playerNames) {
             seen = new Set();
         } else {
             if (!current || indent < 2 || !/^\d+$/.test(pair[2])) return null;
-            const action = pair[1].trim().match(/^(单向|双向)(?:\s*->\s*(.+))?$/);
+            const action = pair[1].normalize('NFC').trim()
+                .replace(/^(một|hai)[ _]chiều/i, (label) => /^m/i.test(label) ? '单向' : '双向')
+                .match(/^(单向|双向)(?:\s*->\s*(.+))?$/);
             if (!action) return null;
             actions++;
             const target = isPlayerName(action[2], playerNames) ? 'user' : action[2]?.trim();
@@ -238,15 +240,15 @@ export function createScriptRuntime(dependencies = {}) {
         function rollHit(actor, defender) {
             const raw = die(100), stage = stageOf(actor.ex);
             const total = raw + 40 + actor.lv * 10 + (stageOf(defender.ex) >= 3 ? 15 : 0) + (stage === 3 ? 10 : stage >= 4 ? -10 : 0);
-            return raw >= 96 ? '妙手' : total < 50 ? '严重失手' : total < 100 ? '部分失手' : '得手';
+            return raw >= 96 ? 'Tuyệt chiêu' : total < 50 ? 'Trượt nặng' : total < 100 ? 'Trượt một phần' : 'Thành công';
         }
         function netPush(actor, defender, verdict, single, actorStage, defenderStage) {
             let n = actor.lv + 1 + (single ? Number(actorStage >= 2) + Number(actorStage >= 4) + Number(actorStage >= 5) : 0);
-            if (verdict === '部分失手') n = Math.ceil(n / 2);
-            return Math.max(0, dice(n, 6) - dice(defender.lv + 1 + Number(defenderStage >= 4), 4)) + (verdict === '妙手' ? 10 : 0);
+            if (verdict === 'Trượt một phần') n = Math.ceil(n / 2);
+            return Math.max(0, dice(n, 6) - dice(defender.lv + 1 + Number(defenderStage >= 4), 4)) + (verdict === 'Tuyệt chiêu' ? 10 : 0);
         }
-        function d1(name) { return '<情潮指南 类型="不应期" 角色="' + name + '">\n扮演指导：' + name + '已进入不应期——生理状态：敏感度大幅钝化，性刺激不再引发反应，甚至带来不适；体力与润滑一同退潮。\n写：不应期的身体事实、余韵中的情绪、慢慢恢复常态的过程。\n不写：任何由性刺激引发的反应——不应期里硬起、湿润、再度高潮都不成立。\n</情潮指南>'; }
-        function bOpp(name) { return '<情潮收场 类型="对手高潮" 角色="' + name + '">\n写作指导：' + name + '已经高潮，进入不应期——写其高潮后的状态与余韵，具体表现由其性格与人设决定。禁止写其继续任何主动性行为；此后只写余韵反应。\n</情潮收场>'; }
+        function d1(name) { return '<情潮指南 类型="不应期" 角色="' + name + '">\nChỉ dẫn diễn: ' + name + ' đã vào giai đoạn trơ — trạng thái sinh lý: độ nhạy giảm mạnh, kích thích tình dục không còn gây phản ứng, thậm chí thấy khó chịu; thể lực và độ trơn ướt cùng rút xuống.\nNên viết: sự thật cơ thể trong giai đoạn trơ, cảm xúc trong dư vị, quá trình dần trở lại bình thường.\nKhông viết: mọi phản ứng do kích thích tình dục gây ra — cương lại, ướt lại hay lên đỉnh lần nữa trong giai đoạn trơ đều không hợp lệ.\n</情潮指南>'; }
+        function bOpp(name) { return '<情潮收场 类型="对手高潮" 角色="' + name + '">\nChỉ dẫn viết: ' + name + ' đã lên đỉnh và vào giai đoạn trơ — viết trạng thái và dư vị sau khi lên đỉnh, biểu hiện cụ thể do tính cách và thiết lập quyết định. Cấm viết người này tiếp tục bất kỳ hành vi tình dục chủ động nào; từ đây chỉ viết phản ứng dư vị.\n</情潮收场>'; }
         function finish(type) {
             const st = s.state;
             if (!st?.active) return;
@@ -259,14 +261,14 @@ export function createScriptRuntime(dependencies = {}) {
             }
             st.endEntries = [];
             const add = (suffix, text) => st.endEntries.push({ key: KEYS.end + suffix, text });
-            const rivals = st.opps.filter((o) => !o.exited && o.present !== false).map((o) => o.name).join('、') || '对方';
+            const rivals = st.opps.filter((o) => !o.exited && o.present !== false).map((o) => o.name).join(', ') || 'đối phương';
             if (type === 'opp') add('对手高潮', st.opps.map((o) => bOpp(o.name)).join('\n'));
             if (type === 'user') {
-                add('user高潮', '<情潮收场 类型="user高潮" 角色="user">\n写作指导：user已经高潮，进入不应期——写其不应期状态，禁止再写任何性器接触或继续性行为。\n' + rivals + '尚有余力，反应按其性格与人设择一而写：假高潮作弄 / 出言嘲讽 / 搂着安慰 / 口头认下 / 其他符合人设的从容反应。\n</情潮收场>');
-                add('女方反应指南', '<情潮指南 类型="user高潮后反应" 角色="' + rivals + '">\n扮演指导：user已高潮进入不应期——' + rivals + '还没到顶，身体悬在半途，但她得先处理眼前这个人。\n她的反应由性格与人设决定，几种混着来也可以：可能是假高潮，跟着叫、装作也到顶，但破绽要看得出来——节奏对不上、眼神清明、事后自己拆穿或被人察觉；可能是嘲讽，居高临下地点破他的快与少，话里带刺又带笑；可能是失望，没被满足的意犹未尽不掩饰，也懒得多演；可能是宽慰，搂着说没事、这很正常，软话多于戏弄；也可能只是照顾，收拾、递水、擦汗，话不多。\n催促不在事后——它发生在他还动着的最后几秒：怎么不动了、好难受、快动动。等他真的射了，才接上那句"哦哦你射了啊，挺舒服的"，或者"啊？你怎么射了"——够没够到，全写在她接话的那一瞬间。\n先从人设里定下她此刻最可能的那一种或几种，再落笔；不要平均地演。\n</情潮指南>');
+                add('user高潮', '<情潮收场 类型="user高潮" 角色="user">\nChỉ dẫn viết: user đã lên đỉnh và vào giai đoạn trơ — viết trạng thái giai đoạn trơ của user, cấm viết thêm bất kỳ tiếp xúc bộ phận sinh dục hay việc tiếp tục quan hệ.\n' + rivals + ' vẫn còn sức, chọn một phản ứng hợp tính cách và thiết lập: giả vờ lên đỉnh để trêu / buông lời giễu / ôm an ủi / ngoài miệng cho qua / phản ứng thong dong khác hợp thiết lập.\n</情潮收场>');
+                add('女方反应指南', '<情潮指南 类型="user高潮后反应" 角色="' + rivals + '">\nChỉ dẫn diễn: user đã lên đỉnh và vào giai đoạn trơ — ' + rivals + ' vẫn chưa tới đỉnh, cơ thể còn lơ lửng giữa chừng, nhưng phải lo cho người trước mặt đã.\nPhản ứng do tính cách và thiết lập quyết định, trộn vài kiểu cũng được: có thể là giả vờ lên đỉnh, rên theo và làm như mình cũng tới, nhưng phải để lộ sơ hở — nhịp không khớp, ánh mắt tỉnh táo, về sau tự vạch ra hoặc bị nhận ra; có thể là giễu cợt, từ trên nhìn xuống mà chỉ ra sự nhanh và ít, lời có gai mà vẫn cười; có thể là hụt hẫng, không giấu cảm giác chưa thoả, cũng lười diễn thêm; có thể là an ủi, ôm và nói không sao, chuyện này bình thường, lời mềm nhiều hơn trêu; cũng có thể chỉ là chăm sóc, dọn dẹp, đưa nước, lau mồ hôi, ít nói.\nLời giục không nằm ở sau cuộc — nó xảy ra trong vài giây cuối khi user còn đang động: sao dừng rồi, khó chịu quá, động đi. Đến khi user thật sự ra rồi mới tiếp câu kiểu "À, anh ra rồi à, cũng dễ chịu đấy", hoặc "Ơ? Sao anh ra rồi" — đủ hay chưa đủ, tất cả nằm trong khoảnh khắc nối lời đó.\nHãy dựa vào thiết lập nhân vật để chọn trước một hoặc vài kiểu dễ xảy ra nhất lúc này rồi mới viết; đừng diễn chia đều.\n</情潮指南>');
             }
-            if (type === 'flaccid') add('疲软收场', '<情潮收场 类型="疲软收场">\n写作指导：双方均进入不应期——勃起消退、阴道润滑减少，性行为在生理上无法继续。写双方的不应期状态与这场性事的收束（停下、休息、清理）。无人达到高潮。禁止写继续性行为。\n</情潮收场>');
-            if (type === 'userWin') add('user胜利终局', '<情潮收场 类型="user胜利终局">\n写作指导：在场的对手已全部高潮并进入不应期——写user的状态与从容。此后由user按其性格决定如何对待不应期中的众人；各对手只写余韵反应，无主动行为。\n</情潮收场>');
+            if (type === 'flaccid') add('疲软收场', '<情潮收场 类型="疲软收场">\nChỉ dẫn viết: cả hai bên đều vào giai đoạn trơ — hết cương, âm đạo giảm tiết dịch, về sinh lý không thể tiếp tục quan hệ. Viết trạng thái giai đoạn trơ của cả hai và cách cuộc này khép lại (dừng, nghỉ, dọn dẹp). Không ai lên đỉnh. Cấm viết tiếp tục quan hệ.\n</情潮收场>');
+            if (type === 'userWin') add('user胜利终局', '<情潮收场 类型="user胜利终局">\nChỉ dẫn viết: mọi đối phương có mặt đã lên đỉnh và vào giai đoạn trơ — viết trạng thái và sự thong dong của user. Từ đây user tự quyết theo tính cách cách đối xử với những người đang trong giai đoạn trơ; các đối phương chỉ viết phản ứng dư vị, không có hành động chủ động.\n</情潮收场>');
             add('不应期指南', [...(type === 'opp' ? [] : ['user']), ...st.opps.map((o) => o.name)].map(d1).join('\n'));
         }
         function settle(rep, floor) {
@@ -281,7 +283,7 @@ export function createScriptRuntime(dependencies = {}) {
             const charged = new Set(), fallen = [], results = [];
             let userClimax = distance(user) <= 0;
             const push = (actor, amount) => { actor.pos = actor === user ? Math.min(st.p, actor.pos + amount) : Math.max(actor.p, actor.pos - amount); };
-            const gain = (actor, base, verdict) => { const amount = base + (distance(actor) <= 15 ? 3 : 0); actor.ex = Math.min(100, actor.ex + (verdict === '部分失手' ? Math.ceil(amount / 2) : amount)); charged.add(actor); };
+            const gain = (actor, base, verdict) => { const amount = base + (distance(actor) <= 15 ? 3 : 0); actor.ex = Math.min(100, actor.ex + (verdict === 'Trượt một phần' ? Math.ceil(amount / 2) : amount)); charged.add(actor); };
             for (const { name, actor } of roster) {
                 const action = actionFor(name);
                 if (!action || actor.exited) continue;
@@ -298,9 +300,9 @@ export function createScriptRuntime(dependencies = {}) {
                             if (actor.exited || defender.exited || userClimax) break;
                             const aStage = stageOf(actor.ex), dStage = stageOf(defender.ex), single = kind === '单向';
                             const peer = actor !== user && defender !== user;
-                            const verdict = peer ? '得手' : rollHit(actor, defender);
-                            results.push(`${name} → ${target.name} ${kind}：${peer ? '已结算' : verdict}`);
-                            if (verdict === '严重失手') continue;
+                            const verdict = peer ? 'Thành công' : rollHit(actor, defender);
+                            results.push(`${name} → ${target.name} ${kind}: ${peer ? 'đã kết toán' : verdict}`);
+                            if (verdict === 'Trượt nặng') continue;
                             push(defender, netPush(actor, defender, verdict, single, aStage, dStage));
                             if (single) gain(defender, SEX_COMBAT_LEVELS[defender.lv].charge + die(4), verdict);
                             else {
@@ -326,56 +328,56 @@ export function createScriptRuntime(dependencies = {}) {
         function protocol() {
             const { actionTag: tag, trigger, roster } = s.config;
             const active = s.state?.active;
-            const names = active ? s.state.opps.filter((o) => !o.exited && o.present !== false).map((o) => o.name) : ['对手姓名'];
+            const names = active ? s.state.opps.filter((o) => !o.exited && o.present !== false).map((o) => o.name) : ['Tên đối phương'];
             const examples = ['user', ...names].flatMap((name) => [name + ':', '  单向: 0', '  双向: 0']);
             return [
                 '<report协议>',
-                `本轮输出的 <${trigger.tag}> 中「${trigger.field}」为「${trigger.value}」且有实际参与的对手时，必须在正文与场景块之后、回复最末尾输出且只输出一个 <${tag}> 块；首次进入该场景的回复同样必须申报。非启动场景不输出该块。`,
-                active ? '当前申报名单：user、' + names.join('、') + '。按本轮实际在场情况更新，不添加离场或已退出者。' : `对手段名取本轮 <${roster.tag}> 的「${roster.field}」实际姓名；“对手姓名”只是占位，不得照抄。`,
-                '格式模板如下：user段名固定写user，不替换为玩家姓名；每个实际参与者独立一段，键名固定为单向、双向，使用半角冒号和两空格缩进。',
+                `Khi trường “${trigger.field}” trong <${trigger.tag}> xuất ở lượt này là “${trigger.value}” và có đối phương thật sự tham gia, bắt buộc xuất đúng một khối <${tag}> ở cuối cùng của phản hồi, sau chính văn và khối cảnh; phản hồi đầu tiên bước vào cảnh này cũng phải khai báo. Không phải cảnh khởi động thì không xuất khối này.`,
+                active ? 'Danh sách khai báo hiện tại: user, ' + names.join(', ') + '. Cập nhật theo người thật sự có mặt ở lượt này, không thêm người đã rời đi hoặc đã rút.' : `Tên đoạn của đối phương lấy từ tên thật trong “${roster.field}” của <${roster.tag}> ở lượt này; “Tên đối phương” chỉ là chỗ giữ, không được chép nguyên.`,
+                'Mẫu định dạng như sau: tên đoạn của user luôn ghi là user, không thay bằng tên người chơi; mỗi người thật sự tham gia có một đoạn riêng, tên khoá cố định là 单向 (một chiều) và 双向 (hai chiều), giữ nguyên hai khoá này, dùng dấu hai chấm nửa chiều rộng và thụt vào hai dấu cách.',
                 '<' + tag + '>', examples.join('\n'), '</' + tag + '>',
-                '模板中的0表示无行动。按本楼正文实际新发生的行动填写：单向0-3、双向0-2，必须是整数；无行动的参与者两项均填0。全体无行动也必须保留全零申报，禁止省略、写“无行动”或留空块。',
-                '单向表示只作用于对方的行动；双向表示双方同时受作用的互动。一次双向互动只由主动方申报一次，不在双方段落重复计数。',
-                '多人时可用“单向 -> 角色名: 1”或“双向 -> 角色名: 1”指定当前合法目标。同类次数按所有目标合计，单向最多3、双向最多2；不指定目标时，user作用于首位可行动对手，其他角色作用于user。',
-                '只申报本楼正文实际行动，不把意图、回忆、上轮动作或示例计入；不得为了填表补写正文没有发生的行动。report中不写动作描述、骰点、公式或数值结果；结果由脚本结算。',
-                '发出回复前自检：启动条件成立时申报块恰好一个、标签闭合、段名合法、两项次数齐全且符合范围。不用Markdown代码围栏包裹实际申报。',
+                'Số 0 trong mẫu nghĩa là không hành động. Điền theo hành động mới thật sự xảy ra trong chính văn của tầng này: 单向 0-3, 双向 0-2, bắt buộc là số nguyên; người không hành động điền 0 cả hai mục. Mọi người đều không hành động cũng phải giữ khai báo toàn số 0, cấm bỏ qua, cấm ghi “không hành động” hoặc để khối trống.',
+                '单向 là hành động chỉ tác động lên đối phương; 双向 là tương tác mà cả hai cùng chịu tác động. Một lần tương tác hai chiều chỉ do bên chủ động khai một lần, không tính lặp ở đoạn của cả hai.',
+                'Khi có nhiều người, có thể dùng “单向 -> tên nhân vật: 1” hoặc “双向 -> tên nhân vật: 1” để chỉ định mục tiêu hợp lệ hiện tại. Số lần cùng loại cộng trên mọi mục tiêu, 单向 tối đa 3, 双向 tối đa 2; không chỉ định mục tiêu thì user tác động lên đối phương đầu tiên còn hành động được, nhân vật khác tác động lên user.',
+                'Chỉ khai hành động thật trong chính văn của tầng này, không tính ý định, hồi tưởng, động tác lượt trước hay ví dụ; không được viết thêm hành động không có trong chính văn chỉ để điền bảng. Trong report không viết mô tả động tác, điểm xúc xắc, công thức hay kết quả số; kết quả do script kết toán.',
+                'Tự kiểm trước khi gửi: khi đủ điều kiện khởi động thì có đúng một khối khai báo, thẻ đóng đủ, tên đoạn hợp lệ, đủ hai mục số lần và nằm trong phạm vi. Không bọc khai báo thật bằng khối mã Markdown.',
                 '</report协议>',
             ].join('\n');
         }
         function guidanceText() {
             return [
                 '<情潮扮演约束>',
-                '本轮提供的情潮战况、情潮状态、情潮收场与情潮指南，是已经结算生效的事实及必须执行的扮演指导，不是可选建议。正文必须与它们一致。',
-                '当前有效的收场与不应期约束优先，其次是已结算战况，再次是当前兴奋阶段指导；玩家意图、旧剧情预期或历史申报不能覆盖这些事实。角色性格决定如何表现事实，不能改变已确认的生理状态与结算结果。',
-                '已确认失手就按失手后的事实续写；谁更接近顶点、谁已结束、谁仍有余力，均按当前通报写。不得为迎合玩家要求或剧情气氛改判、逆转、虚报进展。',
-                '本楼新行动尚未结算时，只叙述行动与符合当前阶段的体验，并在末尾申报；不得提前确认其数值结果、自行跨越兴奋阶段或判定高潮。',
-                '收场与不应期已经发生时，必须写对应的停下、余韵与后续反应；不得继续描写已结束者的主动性行为或为延长旧局擅自重开。场景字段必须反映当前事实，不沿用过期启动值。',
-                '多人指导按所标角色分别执行，不把一人的退出或不应期套到所有人。规则只用于约束扮演，不把系统条目、report协议或脚本机制写成角色台词。',
+                'Tình hình, trạng thái, kết cục và chỉ dẫn tình triều (情潮) cung cấp ở lượt này là sự thật đã kết toán, có hiệu lực, và là chỉ dẫn diễn bắt buộc, không phải gợi ý tuỳ chọn. Chính văn phải nhất quán với chúng.',
+                'Ưu tiên trước hết là ràng buộc kết cục và giai đoạn trơ đang có hiệu lực, kế đến là tình hình đã kết toán, sau cùng là chỉ dẫn của giai đoạn hưng phấn hiện tại; ý định người chơi, kỳ vọng cốt truyện cũ hay khai báo cũ không được ghi đè các sự thật này. Tính cách nhân vật quyết định cách thể hiện sự thật, không đổi được trạng thái sinh lý và kết quả kết toán đã xác nhận.',
+                'Đã xác nhận trượt thì viết tiếp theo sự thật đã trượt; ai gần đỉnh hơn, ai đã kết thúc, ai còn sức, đều viết theo thông báo hiện tại. Không được sửa phán định, đảo ngược hay báo khống tiến triển để chiều yêu cầu người chơi hoặc không khí truyện.',
+                'Khi hành động mới của tầng này chưa kết toán, chỉ thuật lại hành động và cảm nhận hợp với giai đoạn hiện tại, rồi khai báo ở cuối; không được xác nhận trước kết quả số, tự vượt giai đoạn hưng phấn hay tự phán lên đỉnh.',
+                'Khi kết cục và giai đoạn trơ đã xảy ra, phải viết việc dừng lại, dư vị và phản ứng sau đó tương ứng; không được tiếp tục mô tả hành vi tình dục chủ động của người đã kết thúc, hay tự mở lại ván để kéo dài. Trường cảnh phải phản ánh sự thật hiện tại, không dùng lại giá trị khởi động đã hết hạn.',
+                'Khi có nhiều người, chỉ dẫn thực hiện riêng theo nhân vật được ghi, không áp việc rút hay giai đoạn trơ của một người lên tất cả. Quy tắc chỉ để ràng buộc cách diễn, không viết mục hệ thống, giao thức report hay cơ chế script thành lời thoại nhân vật.',
                 '</情潮扮演约束>',
             ].join('\n');
         }
         function battleText() {
             const st = s.state, distance = Math.max(0, st.p - st.user.pos);
-            const rivals = st.opps.filter((o) => !o.exited && o.present !== false).map((o) => { const d = Math.max(0, o.pos - o.p); return o.name + ' 距顶 ' + d + '；' + (distance > d ? 'user' : o.name) + ' 更从容'; });
-            return '【情潮战况】\n以下为生成本轮正文前已经结算的真实状态，必须据此续写；本轮新增行动不能提前改写这些结果。\n高潮条：user 距顶 ' + distance + (rivals.length ? ' ｜ ' + rivals.join(' ｜ ') : '') + (st.results?.length ? '\n已结算判定：' + st.results.join('；') : '');
+            const rivals = st.opps.filter((o) => !o.exited && o.present !== false).map((o) => { const d = Math.max(0, o.pos - o.p); return o.name + ' còn cách đỉnh ' + d + '; ' + (distance > d ? 'user' : o.name) + ' thong dong hơn'; });
+            return '【情潮战况】\nDưới đây là trạng thái thật đã kết toán trước khi tạo chính văn lượt này, bắt buộc viết tiếp dựa trên đó; hành động mới của lượt này không được viết lại trước các kết quả này.\nThanh cao trào: user còn cách đỉnh ' + distance + (rivals.length ? ' | ' + rivals.join(' | ') : '') + (st.results?.length ? '\nPhán định đã kết toán: ' + st.results.join('; ') : '');
         }
         function openText() {
-            const st = s.state, names = ['user', ...st.opps.filter((o) => !o.exited && o.present !== false).map((o) => o.name)].join('，');
-            return ['<情潮开局 角色="' + names + '">', '写作指导：性关系已经开始。' + (st.opps.length === 1 ? '两人的交融同时也是各自面向高潮的较量——都想让对方先到顶，自己撑得更久。' : '交融之中，user与每个对手各自构成一场面向高潮的较量。'), 'user的输入只是意图：user打算做什么、期待发生什么——写出来的不等于真实结果。', '双方性行为的真实进展与结果，一切以情潮战况中的数值为准——没那么好就是没那么好，够舒服就是够舒服，被榨了就是被榨了；照数值写，不粉饰也不强行翻转，不动摇双方的从容关系。', '必须执行当前阶段和收场指导，不自行判定谁更接近顶点，不自行描写高潮的发生，不虚报任何进展。', '你的职责是氛围与体感：动作、反应、气息、声音、节奏——数值之外的血肉由你来长。', '启动场景的每楼末尾必须按 report 协议申报，无行动也明确填0，不得省略。', '</情潮开局>'].join('\n');
+            const st = s.state, names = ['user', ...st.opps.filter((o) => !o.exited && o.present !== false).map((o) => o.name)].join(', ');
+            return ['<情潮开局 角色="' + names + '">', 'Chỉ dẫn viết: quan hệ tình dục đã bắt đầu. ' + (st.opps.length === 1 ? 'Cuộc hoà quyện của hai người cũng là cuộc đọ sức hướng tới đỉnh — ai cũng muốn đối phương tới trước, còn mình trụ lâu hơn.' : 'Trong cuộc hoà quyện, user và mỗi đối phương tạo thành một cuộc đọ sức riêng hướng tới đỉnh.'), 'Lời nhập của user chỉ là ý định: user định làm gì, mong điều gì xảy ra — viết ra không có nghĩa là kết quả thật.', 'Tiến triển và kết quả thật của hai bên đều lấy theo con số trong tình hình tình triều — chưa tới mức đó thì là chưa tới, đủ dễ chịu thì là đủ dễ chịu, bị vắt kiệt thì là bị vắt kiệt; viết theo con số, không tô vẽ, không gượng ép lật ngược, không làm lung lay thế thong dong giữa hai bên.', 'Phải thực hiện chỉ dẫn của giai đoạn và kết cục hiện tại, không tự phán ai gần đỉnh hơn, không tự mô tả việc lên đỉnh, không báo khống bất kỳ tiến triển nào.', 'Việc của bạn là không khí và cảm nhận cơ thể: động tác, phản ứng, hơi thở, âm thanh, nhịp điệu — phần da thịt ngoài con số do bạn đắp lên.', 'Cuối mỗi tầng của cảnh khởi động phải khai báo theo giao thức report, không hành động cũng ghi rõ 0, không được bỏ qua.', '</情潮开局>'].join('\n');
         }
         function stageText() {
             return [{ name: 'user', ...s.state.user }, ...s.state.opps.filter((o) => !o.exited && o.present !== false)].map((o) => {
                 const stage = stageOf(o.ex);
-                const text = stage === 3 ? o.name + '进入急促阶段。状态：单向行动增多，动作更密更贴，节奏也更快。' : stage === 4 ? o.name + '的兴奋值升到阶段④。状态：转为主动，开始抢主导——单向行动明显变多，双向里也不肯落下风。' : stage === 5 ? o.name + '进入燃尽阶段。状态：单向行动最盛，顶格状态持续到本局结束。' : o.name + (stage === 2 ? '当前处于微热阶段。' : '当前处于平静阶段。');
-                return '<情潮状态 角色="' + o.name + '" 阶段="' + stage + '" 进度="' + o.ex + '/100">\n必须按当前阶段扮演：' + text + '具体反应保持角色人设，不擅自跳到其他阶段或把阶段状态写成已经高潮。\n</情潮状态>';
+                const text = stage === 3 ? o.name + ' vào giai đoạn dồn dập. Trạng thái: hành động một chiều tăng lên, động tác dày và sát hơn, nhịp cũng nhanh hơn.' : stage === 4 ? o.name + ' có độ hưng phấn lên tới giai đoạn ④. Trạng thái: chuyển sang chủ động, bắt đầu giành thế dẫn dắt — hành động một chiều nhiều lên rõ rệt, trong hai chiều cũng không chịu lép vế.' : stage === 5 ? o.name + ' vào giai đoạn cháy hết. Trạng thái: hành động một chiều nhiều nhất, giữ mức trần cho tới khi ván này kết thúc.' : o.name + (stage === 2 ? ' hiện ở giai đoạn ấm dần.' : ' hiện ở giai đoạn bình lặng.');
+                return '<情潮状态 角色="' + o.name + '" 阶段="' + stage + '" 进度="' + o.ex + '/100">\nPhải diễn theo giai đoạn hiện tại: ' + text + ' Phản ứng cụ thể giữ đúng thiết lập nhân vật, không tự nhảy sang giai đoạn khác hay viết trạng thái giai đoạn thành đã lên đỉnh.\n</情潮状态>';
             }).filter(Boolean).join('\n');
         }
         function judgmentText() {
             const config = s.config, trigger = config.trigger, roster = config.roster;
             const sameBlock = roster.tag.toLowerCase() === trigger.tag.toLowerCase();
-            const format = config.rosterFormat === 'json' ? 'JSON 字符串数组' : config.rosterFormat === 'loose' ? '逗号、分号或换行分隔的角色名字' : 'YAML 换行列表，建议每行「- 角色名」；也接受省略连字符，可在名字后加 |服装';
+            const format = config.rosterFormat === 'json' ? 'mảng chuỗi JSON' : config.rosterFormat === 'loose' ? 'tên nhân vật cách nhau bằng dấu phẩy, chấm phẩy hoặc xuống dòng' : 'danh sách YAML xuống dòng, nên viết mỗi dòng “- tên nhân vật”; cũng chấp nhận bỏ gạch đầu dòng, có thể thêm |trang phục sau tên';
             const example = (value) => {
-                const names = ['角色甲', '角色乙'];
+                const names = ['Nhân vật A', 'Nhân vật B'];
                 if (config.rosterFormat === 'json') {
                     const fields = { [trigger.field]: value };
                     if (sameBlock) fields[roster.field] = names;
@@ -383,25 +385,25 @@ export function createScriptRuntime(dependencies = {}) {
                     return sameBlock ? first : first + `\n<${roster.tag}>\n${JSON.stringify({ [roster.field]: names }, null, 2)}\n</${roster.tag}>`;
                 }
                 const rosterLine = config.rosterFormat === 'loose'
-                    ? `${roster.field}：角色甲，角色乙`
-                    : `${roster.field}：\n- 角色甲\n- 角色乙`;
-                const first = `<${trigger.tag}>\n${trigger.field}：${value}${sameBlock ? '\n' + rosterLine : ''}\n</${trigger.tag}>`;
+                    ? `${roster.field}: Nhân vật A, Nhân vật B`
+                    : `${roster.field}:\n- Nhân vật A\n- Nhân vật B`;
+                const first = `<${trigger.tag}>\n${trigger.field}: ${value}${sameBlock ? '\n' + rosterLine : ''}\n</${trigger.tag}>`;
                 return sameBlock ? first : first + `\n<${roster.tag}>\n${rosterLine}\n</${roster.tag}>`;
             };
             const inactiveValue = trigger.value === 'SFW' ? 'NSFW' : 'SFW';
             return [
                 '<场景与角色判断>',
-                '每次回复在正文之外输出一个 <' + trigger.tag + '> 块，其中「' + trigger.field + '」字段记录当前场景类型。',
-                '只有真正发生性行为、性器接触时，该字段才可写为「' + trigger.value + '」；仅暧昧、裸露、准备、事后休息均不满足，应写为 SFW 或 NSFW 等非启动值。',
-                (sameBlock ? '同一块内' : '另输出一个 <' + roster.tag + '> 块，') + '用「' + roster.field + '」字段列出当前实际在场角色，格式为' + format + '。',
-                '角色名单只列实际在场的对手，不列user、{{user}}或玩家角色名；玩家始终由系统单独管理。不把回忆、想象、提及但不在场的人加入。',
-                '严格参照以下完整格式输出，标签必须成对闭合、字段名保持不变。不要用 Markdown 代码围栏包裹实际输出。',
-                '示例姓名仅示范格式；实际输出请替换成当前在场角色的真实姓名，不要照抄“角色甲/角色乙”。这里只要求场景与角色字段，不要额外照搬其它卡的地点或时间字段。',
-                '【未达到启动条件的输出示例】',
+                'Mỗi phản hồi xuất thêm ngoài chính văn một khối <' + trigger.tag + '>, trong đó trường “' + trigger.field + '” ghi loại cảnh hiện tại.',
+                'Chỉ khi thật sự có quan hệ tình dục, có tiếp xúc bộ phận sinh dục, trường này mới được ghi là “' + trigger.value + '”; chỉ mập mờ, khoả thân, chuẩn bị hay nghỉ sau cuộc đều chưa đủ, phải ghi SFW hoặc NSFW hay giá trị khác không khởi động.',
+                (sameBlock ? 'Trong cùng khối đó, ' : 'Xuất thêm một khối <' + roster.tag + '>, ') + 'dùng trường “' + roster.field + '” liệt kê các nhân vật thật sự có mặt, định dạng là ' + format + '.',
+                'Danh sách chỉ ghi đối phương thật sự có mặt, không ghi user, {{user}} hay tên nhân vật của người chơi; người chơi luôn do hệ thống quản lý riêng. Không thêm người trong hồi tưởng, tưởng tượng hoặc chỉ được nhắc tới mà không có mặt.',
+                'Xuất đúng theo định dạng đầy đủ dưới đây, thẻ phải đóng mở thành cặp, giữ nguyên tên trường. Không bọc đầu ra thật bằng khối mã Markdown.',
+                'Tên trong ví dụ chỉ minh hoạ định dạng; khi xuất thật hãy thay bằng tên thật của nhân vật đang có mặt, đừng chép “Nhân vật A/Nhân vật B”. Ở đây chỉ cần trường cảnh và nhân vật, đừng chép thêm trường địa điểm hay thời gian của thẻ khác.',
+                '【Ví dụ đầu ra khi chưa đủ điều kiện khởi động】',
                 example(inactiveValue),
-                '【确实满足启动条件的输出示例】',
+                '【Ví dụ đầu ra khi thật sự đủ điều kiện khởi động】',
                 example(trigger.value),
-                '每轮只输出当前真实状态对应的一组，禁止同时输出两种示例；启动值必须逐字写为「' + trigger.value + '」。',
+                'Mỗi lượt chỉ xuất một nhóm đúng với trạng thái thật hiện tại, cấm xuất cùng lúc cả hai ví dụ; giá trị khởi động phải ghi đúng từng chữ là “' + trigger.value + '”.',
                 '</场景与角色判断>',
             ].join('\n');
         }
@@ -585,7 +587,7 @@ export function createScriptRuntime(dependencies = {}) {
                 const session = sessionFor(c); session.guard();
                 session.epoch++; session.generating = true; session.built = false; session.signal = options?.signal;
                 session.prompt = session.state?.endEntries?.length ? { state: session.state, entries: session.state.endEntries } : null;
-            }), EMIT_TIMEOUT_MS, '生成前状态同步');
+            }), EMIT_TIMEOUT_MS, 'đồng bộ trạng thái trước khi tạo');
         } catch (error) {
             // 存档失败只记录，不掐宿主生成：emitter 会吞掉异常，生成照常进行，后台队列稍后自愈。
             reportError(error);
@@ -603,11 +605,11 @@ export function createScriptRuntime(dependencies = {}) {
             await withTimeout(enqueue(async () => {
                 session.guard();
                 if (delivery && session.state === delivery.state && session.state.endEntries === delivery.entries) { session.state.endConsumed = Boolean(session.state.ended); session.state.endEntries = []; session.dirty = true; await session.persist(); }
-            }), EMIT_TIMEOUT_MS, '收场条目落账');
+            }), EMIT_TIMEOUT_MS, 'ghi sổ mục kết cục');
         }
         if (identity(getContext()) !== identity(c) || getContext()?.chatMetadata !== c?.chatMetadata) return;
         syncMarkers(id);
-        await withTimeout(enqueue(() => tick()), EMIT_TIMEOUT_MS, '战后状态同步');
+        await withTimeout(enqueue(() => tick()), EMIT_TIMEOUT_MS, 'đồng bộ trạng thái sau trận');
     }
     function init() {
         if (initialized) return;

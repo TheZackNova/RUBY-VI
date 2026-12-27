@@ -59,7 +59,7 @@ test('Agent mode persists per chat; local API credentials never enter model mess
     assert.equal(h.c.extensionSettings.RubyAnalyzer.agentConfig.key, 'SECRET');
     assert.equal(h.c.chatMetadata.extensions.RubyAnalyzer.agent.history.at(-1).content, 'Done');
     await h.controller.setMode('steps');
-    await assert.rejects(h.controller.submit('Do not send'), /未开启/);
+    await assert.rejects(h.controller.submit('Do not send'), /Chưa bật/);
     assert.equal(h.calls, 1);
 });
 
@@ -98,13 +98,13 @@ test('stop interrupts the in-flight model call; prior turns remain available for
     } });
     await h.controller.setMode('agent');
     const running = h.controller.submit('Work'); await ready;
-    await assert.rejects(h.controller.setMode('steps'), /先停止/);
-    await assert.rejects(h.controller.submit('Duplicate'), /正在工作/);
+    await assert.rejects(h.controller.setMode('steps'), /Hãy dừng/);
+    await assert.rejects(h.controller.submit('Duplicate'), /đang làm việc/);
     h.controller.stop(); await running;
     assert.equal(h.controller.getState().running, false);
-    assert.equal(h.controller.getState().phase, '已停止');
+    assert.equal(h.controller.getState().phase, 'Đã dừng');
     await h.controller.submit('Continue checking');
-    assert.equal(h.controller.getState().phase, '已完成');
+    assert.equal(h.controller.getState().phase, 'Đã hoàn tất');
     await h.controller.resetConversation();
     assert.equal(h.c.chatMetadata.extensions.RubyAnalyzer.agent.history.length, 0);
     assert.equal(h.c.chat.length, 4, 'Reset affects Agent context, not the chat record or worldbooks');
@@ -183,7 +183,7 @@ test('long writing history is summarized, persisted, and recoverable through a p
         if (taskCalls === 1) {
             const memory = messages.find((m) => m.content?.startsWith('[RUBY_CONTEXT_MEMORY]'));
             assert.ok(memory);
-            const archiveId = memory.content.match(/归档ID: ([^，]+)/)[1];
+            const archiveId = memory.content.match(/ID lưu trữ: ([^,]+)/)[1];
             return { choices: [{ message: { tool_calls: [{ id: 'archive', type: 'function', function: {
                 name: 'read_compacted_history', arguments: JSON.stringify({ archiveId, limit: 1000 }),
             } }] } }] };

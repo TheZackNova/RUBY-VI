@@ -1,4 +1,5 @@
 import { ctx, h, log, warn } from './env.js';
+import { includesTerm } from './vi-text.js';
 import * as config from './config.js';
 import * as engine from './engine.js';
 import * as worldbook from './worldbook.js';
@@ -58,33 +59,41 @@ function saveViewerMode(m) {
 
 function toast(msg, type = 'info') {
     const t = typeof window !== 'undefined' ? window.toastr : null;
-    if (t && typeof t[type] === 'function') t[type](msg, 'RUBY 分析档案', { timeOut: 2800 });
+    if (t && typeof t[type] === 'function') t[type](msg, 'RUBY Hồ sơ phân tích', { timeOut: 2800 });
     else log(`[archive] ${type}: ${msg}`);
 }
 
 // ---------- 查看器：条目整理与渲染 ----------
 
+// Tên nhiệm vụ tiếng Việt thường đặt loại phân tích ở trước: "Nội tâm Lan", "Phân tích quan hệ của Minh".
+const VI_TOPIC = '(?:phân tích|trạng thái|nội tâm|hành động|quan hệ|gia đình|sinh lý|thái độ|cảm xúc|tâm lý|hành vi|phản ứng)';
+const VI_TOPIC_HEAD = new RegExp(`^(?:${VI_TOPIC}[\\s_-]+)+(?:của\\s+)?(?=\\S)`, 'iu');
+const VI_TOPIC_TAIL = new RegExp(`(?<=\\S)(?:[\\s_-]+${VI_TOPIC})+$`, 'iu');
+
 export function makeShortLabel(name) {
-    return String(name || '')
+    return String(name || '').normalize('NFC')
         .replace(/^[【\[]|[】\]]$/g, '')
         // 比原脚本多剥离「内心/行动/关系/状态/生理…」等常见任务后缀：
         // 独立插件的任务名通常是「沛霖内心」「沛霖生理」这类，剥离后才能在最新正文里
         // 用角色名命中「在场」分组（原脚本的条目关键词里通常已带角色名，不依赖这一步）。
         .replace(/(内心状态分析|内心分析|关系分析|关系分享|行动分析|家庭关系分析|分析|内心|行动|关系|状态|生理|态度|情绪|心理|行为|反应)$/, '')
+        .trim()
+        .replace(VI_TOPIC_HEAD, '')
+        .replace(VI_TOPIC_TAIL, '')
         .trim() || String(name || '');
 }
 
 export function isHiddenInternalEntry(name) {
     const s = String(name || '').trim();
     if (!s) return true;
-    if (/导演计划|director[_\-]?plan/i.test(s)) return true;
+    if (/导演计划|kế hoạch đạo diễn|director[_\-]?plan/i.test(s)) return true;
     if (/^\[?initvar\]?$/i.test(s) || /^mvu[_\-]/i.test(s)) return true;
     return false;
 }
 
 function isGlobalEntry(task) {
     if (task.isConstant) return true;
-    return /多角|修罗场|总览|全局|观察台账|恋爱物语|全员|后宫态度|关系网/.test(task.displayName || '');
+    return /多角|修罗场|总览|全局|观察台账|恋爱物语|全员|后宫态度|关系网|nhiều nhân vật|tu la trường|tổng quan|toàn cục|sổ quan sát|toàn bộ nhân vật|hậu cung|mạng (?:lưới )?quan hệ/iu.test(String(task.displayName || '').normalize('NFC'));
 }
 
 export function buildKeywords(title, keysArr) {
@@ -169,7 +178,7 @@ export function splitArchiveBuckets(entries) {
 
     const isInText = (task, str) => {
         if (!str) return false;
-        return task.keywords.some((kw) => kw.length >= 2 && str.includes(kw));
+        return task.keywords.some((kw) => kw.length >= 2 && includesTerm(str, kw));
     };
 
     let scene = roleEntries.filter((t) => isInText(t, scope));
@@ -193,12 +202,12 @@ function stripMd(s) {
 
 export function renderViewerHtml(task, rawText) {
     const cleaned = String(rawText || '')
-        .replace(/<\/?[^>\n]*(?:分析|内心|关系|台账|物语|生理|态度|行动)[^>\n]*>/g, '')
+        .replace(/<\/?[^>\n]*(?:分析|内心|关系|台账|物语|生理|态度|行动|phân tích|nội tâm|quan hệ|sinh lý|thái độ|hành động)[^>\n]*>/giu, '')
         .replace(/^\s*```[a-zA-Z]*\s*/gm, '')
         .replace(/^\s*```\s*$/gm, '')
         .trim();
     if (!cleaned) {
-        return `<div class="rv-empty">暂无「${h(task.outputKey)}」分析记录。</div>`;
+        return `<div class="rv-empty">Chưa có bản phân tích “${h(task.outputKey)}”.</div>`;
     }
 
     const lines = cleaned.split(/\r?\n/);
@@ -215,7 +224,7 @@ export function renderViewerHtml(task, rawText) {
             return;
         }
         const cleanT = stripMd(t);
-        const kv = cleanT.match(/^([^:：\-•*][^:：]{0,26})[:：]\s*(.*)$/);
+        const kv = cleanT.match(/^([^:：\-•*][^:：]{0,60})[:：]\s*(.*)$/);
         if (indent === 0 && kv && !/^[-*•]\s+/.test(t)) {
             cur = { title: kv[1].trim(), rows: [] };
             if (kv[2].trim()) cur.rows.push({ type: 'text', val: kv[2].trim() });
@@ -223,12 +232,12 @@ export function renderViewerHtml(task, rawText) {
             return;
         }
         if (!cur) {
-            cur = { title: task.displayName || '分析正文', rows: [] };
+            cur = { title: task.displayName || 'Nội dung phân tích', rows: [] };
             blocks.push(cur);
         }
         if (/^[-*•]\s+/.test(t)) {
             const item = stripMd(t.replace(/^[-*•]\s+/, '').trim());
-            const ikv = item.match(/^([^:：]{1,22})[:：]\s*(.+)$/);
+            const ikv = item.match(/^([^:：]{1,60})[:：]\s*(.+)$/);
             if (ikv) cur.rows.push({ type: 'kv', k: ikv[1].trim(), v: ikv[2].trim() });
             else cur.rows.push({ type: 'li', val: item });
         } else if (kv) {
@@ -248,34 +257,34 @@ export function renderViewerHtml(task, rawText) {
             if (r.type === 'li') return `<div class="rv-li">${h(r.val)}</div>`;
             return `<div class="rv-v-line">${h(r.val)}</div>`;
         }).join('');
-        return `<div class="rv-block"><button type="button" class="rv-block-head"><span class="rv-block-title">${h(b.title)}</span><span class="rv-block-arrow">▾</span></button><div class="rv-block-body">${inner || '<div class="rv-empty">（暂无内容）</div>'}</div></div>`;
+        return `<div class="rv-block"><button type="button" class="rv-block-head"><span class="rv-block-title">${h(b.title)}</span><span class="rv-block-arrow">▾</span></button><div class="rv-block-body">${inner || '<div class="rv-empty">(chưa có nội dung)</div>'}</div></div>`;
     }).join('');
 }
 
 function viewerShellHtml() {
     return `
-    <div class="rv-dialog" role="dialog" aria-label="RUBY 分析档案">
+    <div class="rv-dialog" role="dialog" aria-label="RUBY Hồ sơ phân tích">
       <div class="rv-head">
         <div class="rv-title-wrap">
           <span class="rv-eyebrow">RUBY ARCHIVE</span>
-          <span class="rv-title">分析档案</span>
+          <span class="rv-title">Hồ sơ phân tích</span>
         </div>
-        <button type="button" class="rv-ghost rv-manage" title="打开统一世界书总览与保护设置">书库</button>
-        <button type="button" class="rv-ghost rv-icon rv-mode" title="切换日间 / 夜间"></button>
-        <button type="button" class="rv-ghost rv-refresh" title="重新读取当前聊天的世界书">刷新</button>
-        <button type="button" class="rv-run" title="手动执行当前条目对应的分析任务">分析</button>
+        <button type="button" class="rv-ghost rv-manage" title="Mở tổng quan worldbook hợp nhất và cài đặt bảo vệ">Kho sách</button>
+        <button type="button" class="rv-ghost rv-icon rv-mode" title="Chuyển ngày / đêm"></button>
+        <button type="button" class="rv-ghost rv-refresh" title="Đọc lại worldbook của cuộc trò chuyện hiện tại">Làm mới</button>
+        <button type="button" class="rv-run" title="Chạy tay nhiệm vụ phân tích ứng với mục hiện tại">Phân tích</button>
       </div>
       <div class="rv-seg-bar">
-        <button type="button" class="rv-seg active" data-page="scene">在场 <span class="rv-seg-cnt">0</span></button>
-        <button type="button" class="rv-seg" data-page="history">历史 <span class="rv-seg-cnt">0</span></button>
-        <button type="button" class="rv-seg" data-page="fixed">固定 <span class="rv-seg-cnt">0</span></button>
+        <button type="button" class="rv-seg active" data-page="scene">Có mặt <span class="rv-seg-cnt">0</span></button>
+        <button type="button" class="rv-seg" data-page="history">Lịch sử <span class="rv-seg-cnt">0</span></button>
+        <button type="button" class="rv-seg" data-page="fixed">Cố định <span class="rv-seg-cnt">0</span></button>
       </div>
       <div class="rv-pills-wrap">
         <div class="rv-pills-scroll"></div>
-        <button type="button" class="rv-dir-btn" style="display:none;">名录 ▾</button>
+        <button type="button" class="rv-dir-btn" style="display:none;">Danh mục ▾</button>
       </div>
       <div class="rv-grid-panel"></div>
-      <div class="rv-body"><div class="rv-empty">正在读取当前聊天的 RUBY 世界书……</div></div>
+      <div class="rv-body"><div class="rv-empty">Đang đọc worldbook RUBY của cuộc trò chuyện hiện tại……</div></div>
     </div>`;
 }
 
@@ -284,7 +293,7 @@ function applyViewerMode(root) {
     const modeBtn = root.querySelector('.rv-mode');
     if (modeBtn) {
         modeBtn.textContent = state.mode === 'dark' ? '☀' : '☾';
-        modeBtn.title = state.mode === 'dark' ? '切换到日间模式' : '切换到夜间模式';
+        modeBtn.title = state.mode === 'dark' ? 'Chuyển sang chế độ ngày' : 'Chuyển sang chế độ đêm';
     }
 }
 
@@ -360,17 +369,17 @@ function updateRunButton(root) {
     if (!btn) return;
     if (state.busy) {
         btn.disabled = true;
-        btn.textContent = '分析中…';
-        btn.title = '正在执行分析任务';
+        btn.textContent = 'Đang phân tích…';
+        btn.title = 'Đang chạy nhiệm vụ phân tích';
         return;
     }
-    btn.textContent = '分析';
+    btn.textContent = 'Phân tích';
     const item = findItem(state.curTaskId);
     const task = item ? findConfiguredTask(item) : null;
     btn.disabled = !task;
     btn.title = task
-        ? `手动执行「${task.displayName}」分析任务`
-        : (item ? '未找到对应的启用分析任务（可在创作者版面配置 outputKey / 任务名）' : '先选择一个分析条目');
+        ? `Chạy tay nhiệm vụ phân tích “${task.displayName}”`
+        : (item ? 'Không tìm thấy nhiệm vụ phân tích đang bật tương ứng (có thể cấu hình outputKey / tên nhiệm vụ ở trang Người viết)' : 'Hãy chọn một mục phân tích trước');
 }
 
 function renderHeader(root) {
@@ -391,7 +400,7 @@ function renderHeader(root) {
 
     const titleEl = root.querySelector('.rv-title');
     const current = findItem(state.curTaskId);
-    if (titleEl) titleEl.textContent = current ? current.displayName : '分析档案';
+    if (titleEl) titleEl.textContent = current ? current.displayName : 'Hồ sơ phân tích';
 
     const pillsEl = root.querySelector('.rv-pills-scroll');
     const dirBtn = root.querySelector('.rv-dir-btn');
@@ -403,8 +412,8 @@ function renderHeader(root) {
         if (dirBtn) dirBtn.style.display = 'none';
         gridPanel?.classList.remove('open');
         const emptyTip = state.curPage === 'scene'
-            ? '本回合暂未识别到在场角色'
-            : (state.curPage === 'history' ? '暂无其他历史角色' : '暂无固定全局分析');
+            ? 'Lượt này chưa nhận ra nhân vật nào có mặt'
+            : (state.curPage === 'history' ? 'Chưa có nhân vật nào khác trong lịch sử' : 'Chưa có phân tích toàn cục cố định');
         if (pillsEl) pillsEl.innerHTML = `<span class="rv-pills-empty">${emptyTip}</span>`;
         updateRunButton(root);
         return buckets;
@@ -420,7 +429,7 @@ function renderHeader(root) {
     if (list.length > 4) {
         if (dirBtn) {
             dirBtn.style.display = 'inline-flex';
-            dirBtn.textContent = state.dirOpen ? '收起 ▴' : '名录 ▾';
+            dirBtn.textContent = state.dirOpen ? 'Thu gọn ▴' : 'Danh mục ▾';
         }
         gridPanel?.classList.toggle('open', state.dirOpen);
         if (state.dirOpen && gridPanel) {
@@ -450,8 +459,8 @@ function renderBody(root) {
     const item = findItem(state.curTaskId);
     if (!item) {
         body.innerHTML = `<div class="rv-empty">${state.bookName
-            ? `当前聊天世界书「${h(state.bookName)}」里还没有可展示的 RUBY 分析记录。`
-            : '当前聊天尚未绑定世界书，还没有可展示的 RUBY 分析记录。'}</div>`;
+            ? `Worldbook trò chuyện “${h(state.bookName)}” chưa có bản phân tích RUBY nào để hiển thị.`
+            : 'Cuộc trò chuyện này chưa gắn worldbook, chưa có bản phân tích RUBY nào để hiển thị.'}</div>`;
         return;
     }
     body.innerHTML = renderViewerHtml(item, item.wbContent);
@@ -510,7 +519,7 @@ async function runCurrentEntry(root) {
     if (!item) return;
     const task = findConfiguredTask(item);
     if (!task) {
-        toast('未找到与当前条目对应的启用分析任务', 'warning');
+        toast('Không tìm thấy nhiệm vụ phân tích đang bật ứng với mục hiện tại', 'warning');
         return;
     }
     state.busy = true;
@@ -523,7 +532,7 @@ async function runCurrentEntry(root) {
         await refreshArchiveTab();
     } catch (e) {
         warn('archive: run analysis failed', e);
-        toast(e?.message || '分析执行失败', 'error');
+        toast(e?.message || 'Chạy phân tích thất bại', 'error');
     } finally {
         state.busy = false;
         const currentRoot = document.getElementById(VIEWER_ROOT_ID);
@@ -589,7 +598,7 @@ export async function refreshArchiveTab() {
         warn('archive: load current book failed', e);
         state.entries = [];
         state.dirty = false;
-        root.querySelector('.rv-body').innerHTML = `<div class="rv-empty">读取世界书失败：${h(e?.message || e)}</div>`;
+        root.querySelector('.rv-body').innerHTML = `<div class="rv-empty">Đọc worldbook thất bại: ${h(e?.message || e)}</div>`;
         return;
     }
     if (!state.entries.length) {
@@ -643,9 +652,9 @@ function scheduleArchiveRefresh() {
 // ---------- 统一世界书管理中心（弹窗） ----------
 
 function formatTime(ts) {
-    if (!ts) return '尚未同步';
+    if (!ts) return 'Chưa đồng bộ';
     try {
-        return new Date(ts).toLocaleString('zh-CN', { hour12: false });
+        return new Date(ts).toLocaleString('vi-VN', { hour12: false });
     } catch {
         return '';
     }
@@ -694,7 +703,7 @@ function refreshManagerToolAvailability(modal) {
         const btn = modal.querySelector(`[data-rub="${key}"]`);
         if (!btn) continue;
         btn.disabled = !usable;
-        btn.title = usable ? '' : '仅对已绑定统一世界书的存档可用（请先启用单书热切换并打开对应存档）';
+        btn.title = usable ? '' : 'Chỉ dùng được cho bản lưu đã gắn worldbook hợp nhất (hãy bật chuyển nóng một sách và mở bản lưu tương ứng trước)';
         btn.style.opacity = usable ? '' : '0.45';
     }
 }
@@ -723,14 +732,14 @@ export function openManagerModal() {
     overlay.innerHTML = `
       <div class="rub-card">
         <div class="rub-header">
-          <h3 class="rub-title">RUBY 统一世界书 · 管理中心</h3>
-          <button type="button" class="rub-close" data-rub="close" aria-label="关闭">×</button>
+          <h3 class="rub-title">RUBY Worldbook hợp nhất · Trung tâm quản lý</h3>
+          <button type="button" class="rub-close" data-rub="close" aria-label="Đóng">×</button>
         </div>
 
         <div class="rub-tabs">
-          <button type="button" class="rub-tab ${managerTab === 'overview' ? 'active' : ''}" data-rub-tab="overview">整合总览</button>
-          <button type="button" class="rub-tab ${managerTab === 'cleanup' ? 'active' : ''}" data-rub-tab="cleanup">旧书清理</button>
-          <button type="button" class="rub-tab ${managerTab === 'settings' ? 'active' : ''}" data-rub-tab="settings">保护设置</button>
+          <button type="button" class="rub-tab ${managerTab === 'overview' ? 'active' : ''}" data-rub-tab="overview">Tổng quan hợp nhất</button>
+          <button type="button" class="rub-tab ${managerTab === 'cleanup' ? 'active' : ''}" data-rub-tab="cleanup">Dọn sách cũ</button>
+          <button type="button" class="rub-tab ${managerTab === 'settings' ? 'active' : ''}" data-rub-tab="settings">Cài đặt bảo vệ</button>
         </div>
 
         <div class="rub-body">
@@ -738,31 +747,31 @@ export function openManagerModal() {
             <div class="rub-stats">
               <div class="rub-stat-card">
                 <div class="rub-stat-num" data-rub="stat-saves">0</div>
-                <div class="rub-stat-label">已整合存档</div>
+                <div class="rub-stat-label">Bản lưu đã hợp nhất</div>
               </div>
               <div class="rub-stat-card">
                 <div class="rub-stat-num" data-rub="stat-entries">0</div>
-                <div class="rub-stat-label">累计分析条目</div>
+                <div class="rub-stat-label">Tổng số mục phân tích</div>
               </div>
               <div class="rub-stat-card">
                 <div class="rub-stat-num" data-rub="stat-migrated">0</div>
-                <div class="rub-stat-label">已收编旧书</div>
+                <div class="rub-stat-label">Sách cũ đã thu nhận</div>
               </div>
             </div>
 
             <div class="rub-box">
               <div class="rub-section-head">
-                <div class="rub-section-label">当前存档已整合分析（点击可展开全文）</div>
-                <button type="button" class="rub-btn-sm" data-rub="refresh-overview">刷新</button>
+                <div class="rub-section-label">Phân tích đã hợp nhất của bản lưu hiện tại (bấm để mở toàn văn)</div>
+                <button type="button" class="rub-btn-sm" data-rub="refresh-overview">Làm mới</button>
               </div>
-              <div class="rub-status-line" data-rub="cur-head">加载中...</div>
+              <div class="rub-status-line" data-rub="cur-head">Đang tải...</div>
               <div class="rub-muted" data-rub="cur-meta"></div>
               <div class="rub-list" data-rub="cur-entries"></div>
             </div>
 
             <div class="rub-box">
               <div class="rub-section-head">
-                <div class="rub-section-label">全部已整合存档清单（已同步至酒馆服务端）</div>
+                <div class="rub-section-label">Danh sách mọi bản lưu đã hợp nhất (đã đồng bộ lên máy chủ SillyTavern)</div>
               </div>
               <div class="rub-scroll-list" data-rub="all-saves"></div>
             </div>
@@ -770,59 +779,59 @@ export function openManagerModal() {
 
           <div class="rub-pane ${managerTab === 'cleanup' ? 'active' : ''}" data-rub-pane="cleanup">
             <div class="rub-box">
-              <div class="rub-section-label">历史 RUBY 聊天世界书清理</div>
+              <div class="rub-section-label">Dọn worldbook trò chuyện RUBY cũ</div>
               <div class="rub-btn-row">
-                <button type="button" class="rub-btn" data-rub="scan-old">扫描历史旧书</button>
-                <button type="button" class="rub-btn rub-btn-danger" data-rub="delete-selected" disabled>删除已选旧书</button>
+                <button type="button" class="rub-btn" data-rub="scan-old">Quét sách cũ</button>
+                <button type="button" class="rub-btn rub-btn-danger" data-rub="delete-selected" disabled>Xoá sách cũ đã chọn</button>
               </div>
-              <div class="rub-muted" data-rub="scan-hint">点击“扫描历史旧书”可列出所有 ruby-xxx·剧情分析 旧书，默认只勾选确认无对应存档的孤儿书。</div>
+              <div class="rub-muted" data-rub="scan-hint">Bấm “Quét sách cũ” để liệt kê mọi sách cũ dạng ruby-xxx·剧情分析; mặc định chỉ chọn sách mồ côi đã xác nhận không còn bản lưu tương ứng.</div>
               <div class="rub-scroll-list" data-rub="old-list"></div>
             </div>
           </div>
 
           <div class="rub-pane ${managerTab === 'settings' ? 'active' : ''}" data-rub-pane="settings">
             <div class="rub-box">
-              <div class="rub-section-label">核心设置</div>
+              <div class="rub-section-label">Cài đặt chính</div>
               <div class="rub-row">
-                <label for="rub-enabled">启用单书热切换（多卡多档独立隔离）</label>
+                <label for="rub-enabled">Bật chuyển nóng một sách (tách riêng nhiều thẻ, nhiều bản lưu)</label>
                 <input id="rub-enabled" type="checkbox" ${cfg.enabled ? 'checked' : ''} />
               </div>
-              <div class="rub-muted">关闭后，当前仍绑定统一书的存档会自动还原为一本独立聊天世界书；之后打开的其他存档也会在载入时逐个还原，不会继续共用同一本物理书。</div>
+              <div class="rub-muted">Sau khi tắt, bản lưu đang gắn sách hợp nhất sẽ tự trả về một worldbook trò chuyện độc lập; các bản lưu khác mở sau đó cũng được trả về lần lượt khi nạp, không tiếp tục dùng chung một sách vật lý.</div>
               <div class="rub-row">
-                <label for="rub-migrate">打开旧存档时自动迁移旧 RUBY 聊天书</label>
+                <label for="rub-migrate">Tự chuyển sách trò chuyện RUBY cũ khi mở bản lưu cũ</label>
                 <input id="rub-migrate" type="checkbox" ${cfg.autoMigrateOldRuby ? 'checked' : ''} />
               </div>
               <div class="rub-row">
-                <label for="rub-del-after">迁移落盘校验通过后自动删除原旧书</label>
+                <label for="rub-del-after">Tự xoá sách cũ sau khi chuyển và kiểm tra ghi thành công</label>
                 <input id="rub-del-after" type="checkbox" ${cfg.deleteOldAfterMigrate ? 'checked' : ''} />
               </div>
               <div class="rub-row">
-                <label for="rub-protect">保护手动绑定的非 RUBY 聊天世界书</label>
+                <label for="rub-protect">Bảo vệ worldbook trò chuyện không phải của RUBY do bạn tự gắn</label>
                 <input id="rub-protect" type="checkbox" ${cfg.protectCustomBook ? 'checked' : ''} />
               </div>
               <div class="rub-row">
-                <label for="rub-show-qr">在输入区 QR 栏显示快捷按钮</label>
+                <label for="rub-show-qr">Hiện nút tắt trên thanh QR ở vùng nhập</label>
                 <input id="rub-show-qr" type="checkbox" ${cfg.showQrBar ? 'checked' : ''} />
               </div>
               <div>
-                <div class="rub-muted" style="margin-bottom:4px;">统一世界书名称</div>
+                <div class="rub-muted" style="margin-bottom:4px;">Tên worldbook hợp nhất</div>
                 <input id="rub-bookname" class="rub-input" type="text" value="${h(cfg.bookName)}" />
               </div>
-              <button type="button" class="rub-btn" data-rub="save-cfg">保存设置并立即生效</button>
+              <button type="button" class="rub-btn" data-rub="save-cfg">Lưu cài đặt và áp dụng ngay</button>
             </div>
 
             <div class="rub-box">
-              <div class="rub-section-label">数据保护与脱身工具</div>
-              <div class="rub-muted">所有整合数据均保存在各聊天存档与酒馆服务端，覆盖更新插件不会丢失；也可以随时导出备份或一键还原成独立聊天世界书。</div>
+              <div class="rub-section-label">Bảo vệ dữ liệu và công cụ thoát</div>
+              <div class="rub-muted">Mọi dữ liệu hợp nhất đều lưu trong từng bản lưu trò chuyện và máy chủ SillyTavern, cập nhật đè tiện ích không làm mất. Bạn cũng có thể xuất bản sao lưu bất cứ lúc nào hoặc trả về worldbook trò chuyện độc lập bằng một nút.</div>
               <div class="rub-btn-row">
-                <button type="button" class="rub-btn" data-rub="export-backup">导出备份 JSON</button>
-                <button type="button" class="rub-btn" data-rub="import-backup">导入恢复备份</button>
+                <button type="button" class="rub-btn" data-rub="export-backup">Xuất sao lưu JSON</button>
+                <button type="button" class="rub-btn" data-rub="import-backup">Nhập khôi phục sao lưu</button>
               </div>
               <input type="file" accept=".json" data-rub="backup-file" style="display:none !important;" />
-              <button type="button" class="rub-btn" data-rub="detach-standalone">将当前存档还原为独立世界书</button>
+              <button type="button" class="rub-btn" data-rub="detach-standalone">Trả bản lưu hiện tại về worldbook độc lập</button>
               <div class="rub-btn-row">
-                <button type="button" class="rub-btn" data-rub="sync-now">立即同步槽位</button>
-                <button type="button" class="rub-btn rub-btn-danger" data-rub="clear-slot">清空当前槽位</button>
+                <button type="button" class="rub-btn" data-rub="sync-now">Đồng bộ ô lưu ngay</button>
+                <button type="button" class="rub-btn rub-btn-danger" data-rub="clear-slot">Xoá trống ô lưu hiện tại</button>
               </div>
             </div>
           </div>
@@ -852,7 +861,7 @@ export function openManagerModal() {
     overlay.querySelector('[data-rub="refresh-overview"]')?.addEventListener('click', async () => {
         await unified.syncCurrentSlotFromBook(false);
         await renderOverviewTab(overlay);
-        toast('已刷新整合总览', 'info');
+        toast('Đã làm mới tổng quan hợp nhất', 'info');
     });
 
     overlay.querySelector('[data-rub="save-cfg"]')?.addEventListener('click', async () => {
@@ -865,7 +874,7 @@ export function openManagerModal() {
             bookName: overlay.querySelector('#rub-bookname').value.trim() || unified.DEFAULT_CFG.bookName,
         };
         unified.saveCfg(next);
-        toast('设置已保存并同步到服务端', 'success');
+        toast('Đã lưu cài đặt và đồng bộ lên máy chủ', 'success');
         await unified.activateCurrentChat('manual_save');
         refreshQuickBar();
         refreshManagerToolAvailability(overlay);
@@ -894,10 +903,10 @@ export function openManagerModal() {
 
     overlay.querySelector('[data-rub="detach-standalone"]')?.addEventListener('click', async () => {
         if (!isUnifiedSlotChat()) {
-            toast('当前存档未绑定统一世界书，无需还原独立书', 'warning');
+            toast('Bản lưu hiện tại chưa gắn worldbook hợp nhất, không cần trả về sách độc lập', 'warning');
             return;
         }
-        if (!window.confirm('确定将当前存档的 RUBY 分析还原为一本独立聊天世界书吗？（还原后本存档将脱离单书托管，不再受开关影响）')) return;
+        if (!window.confirm('Trả phân tích RUBY của bản lưu hiện tại về một worldbook trò chuyện độc lập? (Sau đó bản lưu này tách khỏi chế độ một sách và không còn chịu ảnh hưởng của công tắc)')) return;
         await unified.detachCurrentSaveToStandaloneBook();
         refreshManagerToolAvailability(overlay);
         state.dirty = true;
@@ -905,7 +914,7 @@ export function openManagerModal() {
 
     overlay.querySelector('[data-rub="sync-now"]')?.addEventListener('click', async () => {
         if (!isUnifiedSlotChat()) {
-            toast('当前存档未绑定统一世界书，无法同步槽位', 'warning');
+            toast('Bản lưu hiện tại chưa gắn worldbook hợp nhất, không đồng bộ được ô lưu', 'warning');
             return;
         }
         await unified.syncCurrentSlotFromBook(true);
@@ -915,10 +924,10 @@ export function openManagerModal() {
 
     overlay.querySelector('[data-rub="clear-slot"]')?.addEventListener('click', async () => {
         if (!isUnifiedSlotChat()) {
-            toast('当前存档未绑定统一世界书，无法清空槽位', 'warning');
+            toast('Bản lưu hiện tại chưa gắn worldbook hợp nhất, không xoá trống được ô lưu', 'warning');
             return;
         }
-        if (!window.confirm('确定清空当前聊天存档的 RUBY 槽位吗？（仅影响当前存档，其他存档不受影响）')) return;
+        if (!window.confirm('Xoá trống ô lưu RUBY của bản lưu trò chuyện hiện tại? (Chỉ ảnh hưởng bản lưu này, các bản lưu khác giữ nguyên)')) return;
         await unified.clearCurrentSlot();
         refreshManagerToolAvailability(overlay);
         state.dirty = true;
@@ -932,17 +941,17 @@ export function openManagerModal() {
 
     scanBtn?.addEventListener('click', async () => {
         scanBtn.disabled = true;
-        hintEl.textContent = '正在扫描世界书列表...';
+        hintEl.textContent = 'Đang quét danh sách worldbook...';
         listEl.innerHTML = '';
         try {
             const items = await unified.scanOldRubyBooks();
             if (!items.length) {
-                hintEl.textContent = '未发现任何历史 RUBY 聊天世界书，列表很干净。';
+                hintEl.textContent = 'Không thấy worldbook trò chuyện RUBY cũ nào, danh sách rất gọn.';
                 delBtn.disabled = true;
                 return;
             }
             const orphanCount = items.filter((i) => i.orphan === true).length;
-            hintEl.textContent = `共发现 ${items.length} 本旧书（其中 ${orphanCount} 本确认无对应存档，已默认勾选孤儿书）。`;
+            hintEl.textContent = `Tìm thấy ${items.length} sách cũ (trong đó ${orphanCount} sách đã xác nhận không còn bản lưu, mặc định đã chọn các sách mồ côi).`;
             for (const item of items) {
                 const row = document.createElement('label');
                 row.className = 'rub-item';
@@ -958,19 +967,19 @@ export function openManagerModal() {
                 if (item.orphan === true) {
                     const tag = document.createElement('span');
                     tag.className = 'rub-badge rub-badge-red';
-                    tag.textContent = '孤儿书';
+                    tag.textContent = 'Sách mồ côi';
                     row.appendChild(tag);
                 } else if (item.orphan === false) {
                     const tag = document.createElement('span');
                     tag.className = 'rub-badge rub-badge-green';
-                    tag.textContent = '有存档';
+                    tag.textContent = 'Còn bản lưu';
                     row.appendChild(tag);
                 }
                 listEl.appendChild(row);
             }
             delBtn.disabled = false;
         } catch (e) {
-            hintEl.textContent = `扫描失败：${e.message || e}`;
+            hintEl.textContent = `Quét thất bại: ${e.message || e}`;
         } finally {
             scanBtn.disabled = false;
         }
@@ -979,10 +988,10 @@ export function openManagerModal() {
     delBtn?.addEventListener('click', async () => {
         const checked = Array.from(listEl.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value);
         if (!checked.length) {
-            toast('请先勾选要删除的旧书', 'warning');
+            toast('Hãy chọn sách cũ cần xoá trước', 'warning');
             return;
         }
-        if (!window.confirm(`确定永久删除选中的 ${checked.length} 本历史 RUBY 世界书吗？`)) return;
+        if (!window.confirm(`Xoá vĩnh viễn ${checked.length} worldbook RUBY cũ đã chọn?`)) return;
         delBtn.disabled = true;
         let ok = 0;
         let fail = 0;
@@ -995,7 +1004,7 @@ export function openManagerModal() {
                 fail++;
             }
         }
-        toast(`已删除 ${ok} 本旧书${fail ? `，失败/跳过 ${fail} 本` : ''}`, fail ? 'warning' : 'success');
+        toast(`Đã xoá ${ok} sách cũ${fail ? `, thất bại/bỏ qua ${fail} sách` : ''}`, fail ? 'warning' : 'success');
         state.dirty = true;
         scanBtn.click();
     });
@@ -1011,7 +1020,7 @@ async function renderOverviewTab(modal) {
     const { c, info, bookName, entries } = await readCurrentArchiveBook();
     const currentEntries = unified.normalizeEntriesList(entries);
     const snap = c?.chatMetadata?.[unified.SNAPSHOT_KEY];
-    const bound = String(c?.chatMetadata?.world_info || '').trim() || bookName || '未绑定';
+    const bound = String(c?.chatMetadata?.world_info || '').trim() || bookName || 'Chưa gắn';
 
     const idx = unified.loadIndex();
     const saves = Object.values(idx).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -1031,41 +1040,41 @@ async function renderOverviewTab(modal) {
     const elCurMeta = modal.querySelector('[data-rub="cur-meta"]');
     if (elCurHead) {
         elCurHead.textContent = info.chatKey
-            ? `${info.charName} · ${cfg.enabled ? '统一书模式' : '每聊天独立书'} · ${bookName || '未绑定世界书'}（${currentEntries.length} 条）`
-            : '当前未打开具体聊天存档';
+            ? `${info.charName} · ${cfg.enabled ? 'Chế độ sách hợp nhất' : 'Mỗi cuộc trò chuyện một sách'} · ${bookName || 'Chưa gắn worldbook'} (${currentEntries.length} mục)`
+            : 'Hiện chưa mở bản lưu trò chuyện cụ thể';
     }
     if (elCurMeta) {
-        const fromTip = snap?.migratedFrom ? ` ｜ 源自旧书：${snap.migratedFrom}` : '';
-        elCurMeta.textContent = `绑定书：${bound}${fromTip} ｜ 同步：${formatTime(snap?.updatedAt || unified.getLastStatus().updatedAt)}`;
+        const fromTip = snap?.migratedFrom ? ` | Từ sách cũ: ${snap.migratedFrom}` : '';
+        elCurMeta.textContent = `Sách đang gắn: ${bound}${fromTip} | Đồng bộ: ${formatTime(snap?.updatedAt || unified.getLastStatus().updatedAt)}`;
     }
 
     const curListEl = modal.querySelector('[data-rub="cur-entries"]');
     if (curListEl) {
         if (!info.chatKey) {
-            curListEl.innerHTML = '<div class="rub-muted">进入任意角色卡聊天后，这里会列出当前存档的所有 RUBY 分析条目。</div>';
+            curListEl.innerHTML = '<div class="rub-muted">Vào một cuộc trò chuyện nhân vật bất kỳ, nơi này sẽ liệt kê mọi mục phân tích RUBY của bản lưu hiện tại.</div>';
         } else if (!currentEntries.length) {
-            curListEl.innerHTML = '<div class="rub-muted">当前存档暂无 RUBY 分析条目（等 RUBY 跑完一轮分析后会自动收录到这里）。</div>';
+            curListEl.innerHTML = '<div class="rub-muted">Bản lưu hiện tại chưa có mục phân tích RUBY (RUBY chạy xong một lượt phân tích sẽ tự thu vào đây).</div>';
         } else {
             curListEl.innerHTML = currentEntries.map((item) => {
                 const badgeClass = item.disabled
                     ? 'rub-badge-off'
                     : (item.constant ? 'rub-badge-blue' : 'rub-badge-green');
                 const badgeText = item.disabled
-                    ? '已关闭'
-                    : (item.constant ? '蓝灯常驻' : '绿灯触发');
-                const keysLine = item.keys.length ? `关键词：${h(item.keys.join(' / '))}` : '无触发关键词';
+                    ? 'Đã tắt'
+                    : (item.constant ? 'Đèn xanh dương, luôn bật' : 'Đèn xanh lá, theo từ khoá');
+                const keysLine = item.keys.length ? `Từ khoá: ${h(item.keys.join(' / '))}` : 'Không có từ khoá kích hoạt';
                 return `
                 <div class="rub-entry">
                   <div class="rub-entry-head" data-rub-toggle-entry="1">
                     <div class="rub-entry-title">${h(item.title)}</div>
                     <div class="rub-entry-meta">
-                      <span class="rub-muted">${item.charCount}字</span>
+                      <span class="rub-muted">${item.charCount} ký tự</span>
                       <span class="rub-badge ${badgeClass}">${badgeText}</span>
                     </div>
                   </div>
                   <div class="rub-entry-body">
-                    <div class="rub-muted" style="margin-top:6px;">${keysLine} ｜ 排序 ${item.order}</div>
-                    <div class="rub-entry-content">${h(item.content || '（空内容）')}</div>
+                    <div class="rub-muted" style="margin-top:6px;">${keysLine} | Thứ tự ${item.order}</div>
+                    <div class="rub-entry-content">${h(item.content || '(nội dung rỗng)')}</div>
                   </div>
                 </div>`;
             }).join('');
@@ -1081,28 +1090,28 @@ async function renderOverviewTab(modal) {
     const savesListEl = modal.querySelector('[data-rub="all-saves"]');
     if (savesListEl) {
         if (!saves.length) {
-            savesListEl.innerHTML = '<div class="rub-muted">还没有存档记录。打开任意聊天并查看分析档案后会自动登记在这里。</div>';
+            savesListEl.innerHTML = '<div class="rub-muted">Chưa có bản lưu nào. Mở một cuộc trò chuyện và xem hồ sơ phân tích thì sẽ tự ghi vào đây.</div>';
         } else {
             savesListEl.innerHTML = saves.map((s) => {
                 const isCur = Boolean(info.chatKey && s.chatKey === info.chatKey);
                 const titles = Array.isArray(s.entryTitles) ? s.entryTitles : [];
                 const chipsHtml = titles.length
                     ? titles.map((t) => `<span class="rub-chip">${h(t)}</span>`).join('')
-                    : '<span class="rub-muted">暂无条目</span>';
+                    : '<span class="rub-muted">Chưa có mục nào</span>';
                 const srcLine = s.migratedFrom
-                    ? `<div class="rub-muted">整合来源：旧书「${h(s.migratedFrom)}」</div>`
-                    : `<div class="rub-muted">整合来源：${cfg.enabled ? '统一槽位直接写入' : '每聊天独立世界书'}</div>`;
+                    ? `<div class="rub-muted">Nguồn hợp nhất: sách cũ “${h(s.migratedFrom)}”</div>`
+                    : `<div class="rub-muted">Nguồn hợp nhất: ${cfg.enabled ? 'Ghi thẳng vào ô lưu hợp nhất' : 'Mỗi cuộc trò chuyện một worldbook độc lập'}</div>`;
                 return `
                 <div class="rub-save-card ${isCur ? 'is-current' : ''}">
                   <div class="rub-section-head">
-                    <div class="rub-entry-title">${h(s.charName || '未命名角色')}</div>
+                    <div class="rub-entry-title">${h(s.charName || 'Nhân vật chưa đặt tên')}</div>
                     <div class="rub-entry-meta">
-                      ${isCur ? '<span class="rub-badge rub-badge-gold">当前存档</span>' : ''}
-                      <span class="rub-badge rub-badge-green">${Number(s.entryCount) || 0} 条</span>
-                      ${!isCur ? `<button type="button" class="rub-btn-sm" data-rub-rm-idx="${h(s.chatKey)}">移除</button>` : ''}
+                      ${isCur ? '<span class="rub-badge rub-badge-gold">Bản lưu hiện tại</span>' : ''}
+                      <span class="rub-badge rub-badge-green">${Number(s.entryCount) || 0} mục</span>
+                      ${!isCur ? `<button type="button" class="rub-btn-sm" data-rub-rm-idx="${h(s.chatKey)}">Gỡ</button>` : ''}
                     </div>
                   </div>
-                  <div class="rub-muted">存档：${h(s.chatId || s.chatKey)} ｜ ${formatTime(s.updatedAt)}</div>
+                  <div class="rub-muted">Bản lưu: ${h(s.chatId || s.chatKey)} | ${formatTime(s.updatedAt)}</div>
                   ${srcLine}
                   <div class="rub-chips">${chipsHtml}</div>
                 </div>`;
@@ -1151,10 +1160,10 @@ function ensureQuickBar() {
     quickBarEl = document.createElement('div');
     quickBarEl.id = QUICK_BAR_ID;
     quickBarEl.innerHTML = `
-        <button type="button" class="ra-qr-btn" data-ra-qr="viewer" title="打开分析档案（玩家版面）">
-          <span class="ra-qr-dot" data-state="idle"></span>分析档案
+        <button type="button" class="ra-qr-btn" data-ra-qr="viewer" title="Mở hồ sơ phân tích (trang Người chơi)">
+          <span class="ra-qr-dot" data-state="idle"></span>Hồ sơ phân tích
         </button>
-        <button type="button" class="ra-qr-btn" data-ra-qr="manager" title="打开 RUBY 统一世界书管理中心">统一书</button>`;
+        <button type="button" class="ra-qr-btn" data-ra-qr="manager" title="Mở trung tâm quản lý worldbook hợp nhất của RUBY">Sách hợp nhất</button>`;
     quickBarEl.querySelector('[data-ra-qr="viewer"]')?.addEventListener('click', () => {
         try { window.dispatchEvent(new CustomEvent('ruby:open-archive-tab')); } catch { /* ignore */ }
     });
@@ -1190,8 +1199,8 @@ function updateQuickBarState() {
     if (dot) dot.setAttribute('data-state', status.state || 'idle');
     const viewerBtn = quickBarEl.querySelector('[data-ra-qr="viewer"]');
     const managerBtn = quickBarEl.querySelector('[data-ra-qr="manager"]');
-    if (viewerBtn) viewerBtn.title = `打开分析档案（${status.message || '就绪'}）`;
-    if (managerBtn) managerBtn.title = `打开 RUBY 统一世界书管理中心（当前槽位 ${status.entryCount || 0} 条）`;
+    if (viewerBtn) viewerBtn.title = `Mở hồ sơ phân tích (${status.message || 'Sẵn sàng'})`;
+    if (managerBtn) managerBtn.title = `Mở trung tâm quản lý worldbook hợp nhất của RUBY (ô lưu hiện tại có ${status.entryCount || 0} mục)`;
 }
 
 // ---------- 启动 ----------

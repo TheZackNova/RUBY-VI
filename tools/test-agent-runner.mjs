@@ -28,7 +28,7 @@ test('third-party Gemini compatible paths do not get a spurious v1 suffix', asyn
         const payload = await buildAgentPayload({ connection: 'custom', url, model: 'gemini-test', maxTokens: 8000 }, [], [], { getContext: () => ({}) });
         assert.equal(payload.reverse_proxy, 'https://gateway.example/v1beta/openai');
     }
-    await assert.rejects(requestAgent({ settings: { connection: 'custom', url: '', model: '' }, messages: [], definitions: [], getContext: () => ({}) }), /请求准备失败.*尚未发送到酒馆后端/);
+    await assert.rejects(requestAgent({ settings: { connection: 'custom', url: '', model: '' }, messages: [], definitions: [], getContext: () => ({}) }), /Chuẩn bị yêu cầu Agent thất bại.*chưa gửi/);
 });
 
 test('connection diagnostics identify the effective endpoint without leaking credentials and retain backend errors', async (t) => {
@@ -71,7 +71,7 @@ test('unknown tools and invalid arguments never reach the executor', async () =>
         request: async () => requests++ ? answer('Corrected') : calls(call('fetch'), bad) });
     assert.equal(executions, 0);
     assert.equal(messages.filter((m) => m.role === 'tool').length, 2);
-    assert.match(messages[1].content, /未授权/);
+    assert.match(messages[1].content, /chưa được cấp quyền/);
 });
 
 test('tool failures are observed, not automatically executed twice', async () => {
@@ -88,10 +88,10 @@ test('abort completes the tool result group without executing remaining calls', 
     const messages = [];
     await assert.rejects(runAgentLoop({ messages, settings, signal: controller.signal,
         tools: tools(async () => { mutations++; controller.abort(); return { ok: true }; }),
-        request: async () => calls(call('read', {}, 'c1'), call('read', {}, 'c2')) }), /已停止/);
+        request: async () => calls(call('read', {}, 'c1'), call('read', {}, 'c2')) }), /đã dừng/);
     assert.equal(mutations, 1);
     assert.equal(messages.filter((m) => m.role === 'tool').length, 2);
-    assert.match(messages.at(-1).content, /未执行/);
+    assert.match(messages.at(-1).content, /chưa chạy/);
 });
 
 test('429 retry counts against the request budget and honors Retry-After', async () => {
@@ -104,7 +104,7 @@ test('429 retry counts against the request budget and honors Retry-After', async
         } });
     assert.equal(result.requestCount, 2); assert.deepEqual(waits, [7000]);
     await assert.rejects(runAgentLoop({ messages: [], settings: { ...settings, maxRequests: 1 }, tools: tools(() => {}),
-        delay: async () => {}, request: async () => { throw Error('HTTP 429'); } }), /次数上限/);
+        delay: async () => {}, request: async () => { throw Error('HTTP 429'); } }), /giới hạn số yêu cầu/);
 });
 
 test('limiter enforces a rolling minute across tasks and retry attempts', async () => {
@@ -114,21 +114,21 @@ test('limiter enforces a rolling minute across tasks and retry attempts', async 
     for (let i = 0; i < 3; i++) await limiter.acquire({ rpm: 2, minIntervalMs: 1000 });
     assert.deepEqual(waits, [1000, 59000]);
     const aborted = new AbortController(); aborted.abort();
-    await assert.rejects(limiter.acquire({ rpm: 2 }, aborted.signal), /已停止/);
-    await assert.rejects(abortableDelay(1000, aborted.signal), /已停止/);
+    await assert.rejects(limiter.acquire({ rpm: 2 }, aborted.signal), /đã dừng/);
+    await assert.rejects(abortableDelay(1000, aborted.signal), /đã dừng/);
 });
 
 test('truncated, duplicate and empty tool responses are rejected before any tools run', () => {
-    assert.throws(() => parseAgentTurn({ choices: [{ finish_reason: 'length', message: { tool_calls: [call('read')] } }] }), /长度上限/);
-    assert.throws(() => parseAgentTurn(calls(call('read'), call('read'))), /重复/);
-    assert.throws(() => parseAgentTurn(answer('')), /未返回/);
+    assert.throws(() => parseAgentTurn({ choices: [{ finish_reason: 'length', message: { tool_calls: [call('read')] } }] }), /giới hạn độ dài/);
+    assert.throws(() => parseAgentTurn(calls(call('read'), call('read'))), /bị trùng/);
+    assert.throws(() => parseAgentTurn(answer('')), /không trả về/);
     assert.equal(parseAgentTurn({ content: [{ type: 'tool_use', id: 'a', name: 'read', input: { uid: 0 } }] }).calls[0].function.arguments, '{"uid":0}');
 });
 
 test('gateways that serialize tool metadata as text fail loudly instead of echoing book IDs', async () => {
     const incident = '100 0 character 墨涟 character 50 character 50 妖修九境 仙器 character 50 global:0 墨涟';
-    assert.throws(() => parseAgentTurn(answer(incident)), /工具元数据/);
-    assert.throws(() => parseAgentTurn(answer('character 50 0\nchat 50 0')), /工具元数据/);
+    assert.throws(() => parseAgentTurn(answer(incident)), /siêu dữ liệu công cụ/);
+    assert.throws(() => parseAgentTurn(answer('character 50 0\nchat 50 0')), /siêu dữ liệu công cụ/);
     // Prose answers pass even without punctuation.
     assert.equal(parseAgentTurn(answer('已读取墨涟条目')).text, '已读取墨涟条目');
     assert.equal(parseAgentTurn(answer('已读取墨涟条目，内容核对完毕。')).text, '已读取墨涟条目，内容核对完毕。');
@@ -136,7 +136,7 @@ test('gateways that serialize tool metadata as text fail loudly instead of echoi
     const withCalls = parseAgentTurn({ choices: [{ message: { content: 'character 50 0\nchat 50 0', tool_calls: [call('list_books')] } }] });
     assert.equal(withCalls.calls.length, 1);
     await assert.rejects(runAgentLoop({ messages: [], settings, tools: tools(() => {}),
-        request: async () => answer(incident) }), /工具元数据/);
+        request: async () => answer(incident) }), /siêu dữ liệu công cụ/);
 });
 
 test('SillyTavern Gemini wrapper preserves responseContent function calls beside choices.message', async () => {
@@ -190,8 +190,8 @@ test('standardized Gemini tool calls inherit thought signatures from adjacent na
 test('runtime schema validation rejects malformed UIDs, unknown keys and prototype paths', () => {
     const schema = { type: 'object', properties: { uid: { type: 'integer', minimum: 0 }, patch: { type: 'object' } }, required: ['uid'], additionalProperties: false };
     assert.throws(() => validateAgentArguments({ uid: '__proto__' }, schema), /integer/);
-    assert.throws(() => validateAgentArguments({ uid: 0, fetch: '/secrets' }, schema), /未定义/);
-    assert.throws(() => validateAgentArguments(JSON.parse('{"uid":0,"patch":{"__proto__":{"admin":true}}}'), schema), /禁止/);
+    assert.throws(() => validateAgentArguments({ uid: 0, fetch: '/secrets' }, schema), /chưa định nghĩa/);
+    assert.throws(() => validateAgentArguments(JSON.parse('{"uid":0,"patch":{"__proto__":{"admin":true}}}'), schema), /bị cấm/);
     validateAgentArguments({ uid: 0, patch: { content: 'Valid' } }, schema);
 });
 

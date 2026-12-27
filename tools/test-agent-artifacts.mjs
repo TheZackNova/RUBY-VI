@@ -40,10 +40,10 @@ test('card export uses guarded full records, includes requested integrations and
 test('duplicate references and changed chat identities abort export', async () => {
     const h = fixture();
     const args = { name: 'Test', entries: [{ bookId: 'character', uid: 0 }, { bookId: 'character', uid: 0 }] };
-    await assert.rejects(h.tools.execute('export_character_card', args), /重复/);
+    await assert.rejects(h.tools.execute('export_character_card', args), /trùng/);
     assert.equal(h.exported.length, 0);
     h.switchChat();
-    await assert.rejects(h.tools.execute('export_character_card', { name: 'Test', entries: [{ bookId: 'character', uid: 0 }] }), /已切换/);
+    await assert.rejects(h.tools.execute('export_character_card', { name: 'Test', entries: [{ bookId: 'character', uid: 0 }] }), /đã đổi/);
 });
 
 test('source access errors produce no downloaded partial card', async () => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -7,6 +8,7 @@ import vm from 'node:vm';
 import '../src/scripts/sex-combat.js';
 import { getCardScript } from '../src/script-registry.js';
 import { h } from '../src/env.js';
+import { nfc } from '../src/vi-text.js';
 
 const browser = [process.env.RUBY_TEST_BROWSER, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((path) => path && existsSync(path));
 assert.ok(browser, 'set RUBY_TEST_BROWSER to a Chromium browser for layout verification');
@@ -26,7 +28,7 @@ getCardScript('sex-combat').render(root, {
     data: { cardScripts: { 'sex-combat': { characters: Array.from({ length: 40 }, (_, i) => ({ name: `角色${i}`, experience: i })) } } },
     save: noop,
 });
-const temp = mkdtempSync('C:/Users/ADMINI~1/AppData/Local/Temp/kilo/ruby-layout-');
+const temp = mkdtempSync(join(tmpdir(), 'ruby-layout-'));
 try {
     for (const [width, height] of [[1280, 800], [390, 844]]) {
         const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="ra_panel" style="display:flex">${markup}</div><pre id="layout-results"></pre><script>
@@ -35,7 +37,7 @@ document.querySelectorAll('#ra_panel .panel-content').forEach(node=>node.classLi
 const card={avatar:'layout.png',data:{extensions:{regex_scripts:[]}}};
 window.SillyTavern={getContext:()=>({characterId:0,characters:[card],extensionSettings:{character_allowed_regex:[]}})};
 let registration;const registerCardScript=value=>{registration=value};
-const ctx=()=>window.SillyTavern.getContext();const h=${h.toString()};
+const ctx=()=>window.SillyTavern.getContext();const h=${h.toString()};const nfc=${nfc.toString()};
 ${scriptUi}
 let saved=null,saves=0;
 registration.render(document.querySelector('#ra_script_detail'),{data:{cardScripts:{'sex-combat':{characters:Array.from({length:40},(_,i)=>({name:'角色'+i,experience:i}))}}},async save(mutator){const draft={};mutator(draft);saved=draft;saves++;return {ok:true}}});

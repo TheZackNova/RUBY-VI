@@ -18,17 +18,17 @@ const DEFAULT_SETTINGS = {
 };
 
 const SETTINGS_FIELDS = [
-    { key: 'url', label: 'API 地址', type: 'url', placeholder: 'https://...' },
-    { key: 'key', label: 'API 密钥', type: 'password', autocomplete: 'new-password' },
-    { key: 'model', label: '模型', type: 'text', placeholder: '模型名称' },
-    { key: 'rpm', label: '每分钟请求数', type: 'number', min: 1, step: 1 },
-    { key: 'minIntervalMs', label: '最小请求间隔 (ms)', type: 'number', min: 0, step: 100 },
-    { key: 'maxRequests', label: '最大请求数', type: 'number', min: 1, step: 1 },
-    { key: 'maxMinutes', label: '最长运行时间 (分钟)', type: 'number', min: 1, step: 1 },
-    { key: 'maxTokens', label: '最大输出 tokens', type: 'number', min: 256, max: 100000, step: 1 },
-    { key: 'contextChars', label: '自动整理阈值（字符，0=关闭主动整理）', type: 'number', min: 0, step: 10000 },
+    { key: 'url', label: 'Địa chỉ API', type: 'url', placeholder: 'https://...' },
+    { key: 'key', label: 'Khoá API', type: 'password', autocomplete: 'new-password' },
+    { key: 'model', label: 'Mô hình', type: 'text', placeholder: 'Tên mô hình' },
+    { key: 'rpm', label: 'Số yêu cầu mỗi phút', type: 'number', min: 1, step: 1 },
+    { key: 'minIntervalMs', label: 'Khoảng cách tối thiểu giữa yêu cầu (ms)', type: 'number', min: 0, step: 100 },
+    { key: 'maxRequests', label: 'Số yêu cầu tối đa', type: 'number', min: 1, step: 1 },
+    { key: 'maxMinutes', label: 'Thời gian chạy tối đa (phút)', type: 'number', min: 1, step: 1 },
+    { key: 'maxTokens', label: 'Số token xuất tối đa', type: 'number', min: 256, max: 100000, step: 1 },
+    { key: 'contextChars', label: 'Ngưỡng tự sắp xếp (ký tự, 0=tắt chủ động)', type: 'number', min: 0, step: 10000 },
     { key: 'temperature', label: 'Temperature', type: 'number', min: 0, max: 2, step: 0.1 },
-    { key: 'retries', label: '重试次数', type: 'number', min: 0, step: 1 },
+    { key: 'retries', label: 'Số lần thử lại', type: 'number', min: 0, step: 1 },
 ];
 
 const mountedRoots = new WeakMap();
@@ -43,7 +43,7 @@ function asText(value) {
 function redact(value, secrets) {
     let text = asText(value);
     for (const secret of secrets) {
-        if (secret) text = text.split(secret).join('[已隐藏]');
+        if (secret) text = text.split(secret).join('[đã ẩn]');
     }
     return text;
 }
@@ -63,9 +63,9 @@ function settingsMarkup(settings) {
     const values = { ...DEFAULT_SETTINGS, ...(settings || {}) };
     const connection = ['ruby', 'main', 'custom'].includes(values.connection) ? values.connection : 'ruby';
     const connectionOptions = [
-        ['ruby', 'RUBY 配置'],
-        ['main', '主 API 配置'],
-        ['custom', '自定义'],
+        ['ruby', 'Cấu hình RUBY'],
+        ['main', 'Cấu hình API chính'],
+        ['custom', 'Tuỳ chỉnh'],
     ].map(([value, label]) => `<option value="${value}"${connection === value ? ' selected' : ''}>${label}</option>`).join('');
     const fields = SETTINGS_FIELDS.map((field) => {
         const attributes = [
@@ -83,51 +83,51 @@ function settingsMarkup(settings) {
     }).join('');
 
     const profileOptions = config.getApiProfiles().map((profile) => `<option value="${h(profile.id)}">${h(profile.name)}${profile.model ? ` · ${h(profile.model)}` : ''}</option>`).join('');
-    const profileSelect = `<div class="agent-field"><span>API 方案快切</span><span class="agent-profile-control"><select data-agent-profile><option value="">— 选择已保存方案 —</option>${profileOptions}</select></span><span class="agent-profile-save"><input type="text" data-agent-profile-name maxlength="80" placeholder="新方案名称"><button type="button" class="agent-button" data-agent-profile-save>保存当前</button></span></div>`;
+    const profileSelect = `<div class="agent-field"><span>Đổi nhanh phương án API</span><span class="agent-profile-control"><select data-agent-profile><option value="">— Chọn phương án đã lưu —</option>${profileOptions}</select></span><span class="agent-profile-save"><input type="text" data-agent-profile-name maxlength="80" placeholder="Tên phương án mới"><button type="button" class="agent-button" data-agent-profile-save>Lưu hiện tại</button></span></div>`;
 
     return `
         <details class="agent-settings">
-            <summary>API 与限流设置 <span class="agent-save-status" data-agent-save-status aria-live="polite"></span></summary>
+            <summary>Cài đặt API và giới hạn tốc độ <span class="agent-save-status" data-agent-save-status aria-live="polite"></span></summary>
             <div class="agent-settings-grid">
-                <label class="agent-field"><span>配置来源</span><select data-agent-setting="connection">${connectionOptions}</select></label>
+                <label class="agent-field"><span>Nguồn cấu hình</span><select data-agent-setting="connection">${connectionOptions}</select></label>
                 ${profileSelect}
                 ${fields}
             </div>
-            <p class="agent-settings-note">自动整理阈值按请求消息JSON的字符数计算，不是token数，也不是输入硬上限；可自行提高或设0。设0后不主动整理，仅在API明确报告上下文超长时尝试整理恢复。它与“最大输出tokens”独立，不能扩大模型实际上下文窗口。</p>
-            <p class="agent-settings-note">地址、密钥和模型仅在“自定义”连接时使用；其他选项继承已配置的连接。Google Gemini 4 使用官方 OpenAI 兼容地址时，Agent 自动设 medium 推理并至少保留 16k 输出空间，避免思考 token 挤掉工具调用。长会话会自动整理工作摘要并继续，旧原文保存在当前聊天元数据，可由Agent分页查回；整理请求同样计入RPM和请求预算。清除上下文会一并删除这些历史归档，不改变世界书。密钥只保存在本地扩展设置，不写入角色卡或Agent对话。设置修改后自动保存。</p>
+            <p class="agent-settings-note">Ngưỡng tự sắp xếp tính theo số ký tự của JSON tin nhắn gửi đi, không phải số token và cũng không phải giới hạn cứng đầu vào. Có thể tự tăng hoặc đặt 0. Đặt 0 thì không chủ động sắp xếp, chỉ thử sắp xếp lại khi API báo rõ là ngữ cảnh quá dài. Ngưỡng này độc lập với “Số token xuất tối đa” và không mở rộng được cửa sổ ngữ cảnh thật của mô hình.</p>
+            <p class="agent-settings-note">Địa chỉ, khoá và mô hình chỉ dùng khi chọn kết nối “Tuỳ chỉnh”; các lựa chọn khác kế thừa kết nối đã cấu hình. Khi Google Gemini 4 dùng địa chỉ tương thích OpenAI chính thức, Agent tự đặt mức suy luận medium và chừa ít nhất 16k token đầu ra để phần suy nghĩ không lấn mất lệnh gọi công cụ. Phiên dài sẽ tự tóm tắt công việc rồi chạy tiếp; nguyên văn cũ lưu trong metadata của cuộc trò chuyện, Agent có thể tra theo trang. Yêu cầu tóm tắt cũng tính vào RPM và hạn mức yêu cầu. Xoá ngữ cảnh sẽ xoá luôn các bản lưu này, không đổi worldbook. Khoá chỉ lưu trong cài đặt tiện ích trên máy, không ghi vào thẻ nhân vật hay hội thoại Agent. Sửa cài đặt là tự lưu.</p>
         </details>`;
 }
 
 function shellMarkup(settings) {
     return `
-    <section class="ra-agent-panel" data-agent-controls aria-label="Agent 控制面板">
+    <section class="ra-agent-panel" data-agent-controls aria-label="Bảng điều khiển Agent">
         <header class="agent-heading">
             <div>
-                <div class="agent-eyebrow">执行模式</div>
+                <div class="agent-eyebrow">Chế độ thực thi</div>
                 <h2>Agent</h2>
             </div>
-            <span class="agent-status" data-agent-status aria-live="polite">待机</span>
+            <span class="agent-status" data-agent-status aria-live="polite">Chờ</span>
         </header>
 
-        <div class="agent-mode-switch" role="group" aria-label="Agent 执行模式">
-            <button type="button" data-agent-mode="steps" aria-pressed="false">步骤写卡</button>
-            <button type="button" data-agent-mode="agent" aria-pressed="false">Agent 写卡</button>
+        <div class="agent-mode-switch" role="group" aria-label="Chế độ thực thi của Agent">
+            <button type="button" data-agent-mode="steps" aria-pressed="false">Viết thẻ theo bước</button>
+            <button type="button" data-agent-mode="agent" aria-pressed="false">Agent viết thẻ</button>
         </div>
 
-        <p class="agent-run-note">在酒馆聊天框输入并发送任务；切换模式即启用。Agent可修改当前主世界书、已选全局书、聊天世界书，以及当前角色的局部正则和RUBY配置。所有变更直接保存，执行过程与差异见下方日志。外部扩展的自动生成不由聊天输入接管，请勿同时运行。</p>
+        <p class="agent-run-note">Nhập yêu cầu trong khung chat SillyTavern rồi gửi; chuyển chế độ là bật ngay. Agent có thể sửa worldbook chính hiện tại, sách toàn cục đã chọn, worldbook trò chuyện, cùng regex cục bộ và cấu hình RUBY của nhân vật hiện tại. Mọi thay đổi được lưu trực tiếp; quá trình và phần khác biệt nằm ở nhật ký bên dưới. Tính năng tự tạo của tiện ích khác không đi qua khung chat này, đừng chạy cùng lúc.</p>
 
         <div class="agent-actions">
-            <button type="button" class="agent-button agent-button-stop" data-agent-action="stop">停止</button>
-            <button type="button" class="agent-button" data-agent-action="reset">清除 Agent 上下文</button>
-            <button type="button" class="agent-button" data-agent-action="refresh">刷新范围</button>
+            <button type="button" class="agent-button agent-button-stop" data-agent-action="stop">Dừng</button>
+            <button type="button" class="agent-button" data-agent-action="reset">Xoá ngữ cảnh Agent</button>
+            <button type="button" class="agent-button" data-agent-action="refresh">Làm mới phạm vi</button>
         </div>
 
-        <div class="agent-metrics" aria-label="Agent 运行统计">
-            <div><span>阶段</span><strong data-agent-phase>待机</strong></div>
-            <div><span>请求</span><strong data-agent-requests>0</strong></div>
-            <div><span>工具调用</span><strong data-agent-tools>0</strong></div>
-            <div><span>Token 用量</span><strong data-agent-usage>0 / 0</strong></div>
-            <div><span>等待至</span><strong data-agent-wait>—</strong></div>
+        <div class="agent-metrics" aria-label="Thống kê chạy Agent">
+            <div><span>Giai đoạn</span><strong data-agent-phase>Chờ</strong></div>
+            <div><span>Yêu cầu</span><strong data-agent-requests>0</strong></div>
+            <div><span>Gọi công cụ</span><strong data-agent-tools>0</strong></div>
+            <div><span>Token đã dùng</span><strong data-agent-usage>0 / 0</strong></div>
+            <div><span>Chờ đến</span><strong data-agent-wait>—</strong></div>
         </div>
 
         <div class="agent-error" data-agent-error role="alert" hidden></div>
@@ -136,21 +136,21 @@ function shellMarkup(settings) {
 
         <section class="agent-scope-section" aria-labelledby="agent-scope-title">
             <div class="agent-section-heading">
-                <h3 id="agent-scope-title">当前范围</h3>
-                <span>主 / 全局 / 聊天与当前角色</span>
+                <h3 id="agent-scope-title">Phạm vi hiện tại</h3>
+                <span>Chính / toàn cục / trò chuyện và nhân vật hiện tại</span>
             </div>
             <ul class="agent-scope-list" data-agent-scope></ul>
         </section>
 
         ${settingsMarkup(settings)}
-        <details class="agent-settings"><summary>知识与写作流程</summary>
-            <p class="agent-settings-note">分段写作：P0对齐 → P1–P5逐段写、逐项检查 → F终检 → 配套件与组卡。Agent按需读取知识；状态栏提供正文捕获、RUBY活数据和内置脚本视图三种接法。工作素材保存在允许世界书的关闭条目中。</p>
+        <details class="agent-settings"><summary>Kiến thức và quy trình viết</summary>
+            <p class="agent-settings-note">Viết theo đoạn: P0 thống nhất → P1–P5 viết từng đoạn, soát từng điều → F kiểm tra cuối → phần kèm theo và ráp thẻ. Agent đọc kiến thức khi cần; thanh trạng thái có ba cách nối: bắt từ chính văn, dữ liệu sống của RUBY và khung xem script có sẵn. Tư liệu công việc lưu trong các mục đóng của worldbook được phép.</p>
             <ul class="agent-scope-list">${getKnowledgeIndex().map((item) => `<li><strong>${h(item.title)}</strong><span>${h(item.summary)}</span></li>`).join('')}</ul>
         </details>
 
         <section class="agent-log-section" aria-labelledby="agent-log-title">
             <div class="agent-section-heading">
-                <h3 id="agent-log-title">操作日志</h3>
+                <h3 id="agent-log-title">Nhật ký thao tác</h3>
                 <span data-agent-log-count>0 / 80</span>
             </div>
             <ol class="agent-log-list" data-agent-logs></ol>
@@ -172,12 +172,12 @@ function renderScope(root, scope, secrets) {
     if (!list) return;
     const entries = Array.isArray(scope) ? scope : [];
     if (entries.length === 0) {
-        list.innerHTML = '<li class="agent-scope-empty">尚未发现可用范围</li>';
+        list.innerHTML = '<li class="agent-scope-empty">Chưa tìm thấy phạm vi khả dụng</li>';
         return;
     }
     list.innerHTML = entries.map((entry) => {
         const sources = Array.isArray(entry?.sources) ? entry.sources.map((source) => redact(source, secrets)).join(' · ') : redact(entry?.sources, secrets);
-        return `<li><strong>${h(redact(entry?.name || entry?.id || '未命名范围', secrets))}</strong>${sources ? `<span>${h(sources)}</span>` : ''}</li>`;
+        return `<li><strong>${h(redact(entry?.name || entry?.id || 'Phạm vi chưa đặt tên', secrets))}</strong>${sources ? `<span>${h(sources)}</span>` : ''}</li>`;
     }).join('');
 }
 
@@ -188,14 +188,14 @@ function renderLogs(root, logs, secrets) {
     const entries = Array.isArray(logs) ? logs.slice(-80) : [];
     if (count) count.textContent = `${entries.length} / 80`;
     if (entries.length === 0) {
-        list.innerHTML = '<li class="agent-log-empty">暂无操作记录</li>';
+        list.innerHTML = '<li class="agent-log-empty">Chưa có thao tác nào</li>';
         return;
     }
     list.innerHTML = entries.map((entry) => {
         const details = entry?.data == null ? '' : (() => {
             let json;
             try { json = JSON.stringify(entry.data, null, 2); } catch { json = asText(entry.data); }
-            return `<details><summary>详情</summary><pre>${h(redact(json, secrets))}</pre></details>`;
+            return `<details><summary>Chi tiết</summary><pre>${h(redact(json, secrets))}</pre></details>`;
         })();
         return `<li class="agent-log-entry"><div class="agent-log-meta"><time>${h(formatTime(entry?.at))}</time><span>${h(redact(entry?.kind || 'event', secrets))}</span></div><div class="agent-log-text">${h(redact(entry?.text, secrets))}</div>${details}</li>`;
     }).join('');
@@ -220,13 +220,13 @@ export function updateAgentControls(root, state = {}) {
     controls.querySelectorAll('[data-agent-action]').forEach((button) => {
         button.disabled = button.dataset.agentAction === 'stop' ? !state.running : Boolean(state.running || state.switching);
     });
-    const status = state.error ? '异常' : state.running ? '运行中' : '待机';
+    const status = state.error ? 'Lỗi' : state.running ? 'Đang chạy' : 'Chờ';
     const statusElement = controls.querySelector('[data-agent-status]');
     if (statusElement) {
         statusElement.textContent = status;
         statusElement.dataset.state = state.error ? 'error' : state.running ? 'running' : 'idle';
     }
-    setText(controls, '[data-agent-phase]', redact(state.phase || '待机', secrets));
+    setText(controls, '[data-agent-phase]', redact(state.phase || 'Chờ', secrets));
     setText(controls, '[data-agent-requests]', asText(state.requestCount ?? 0));
     setText(controls, '[data-agent-tools]', asText(state.toolCount ?? 0));
     setText(controls, '[data-agent-usage]', `${asText(state.usage?.prompt_tokens ?? 0)} / ${asText(state.usage?.completion_tokens ?? 0)}`);
@@ -241,7 +241,7 @@ export function updateAgentControls(root, state = {}) {
     renderLogs(controls, state.logs, secrets);
     const artifacts = controls.querySelector('[data-agent-artifacts]');
     if (artifacts) artifacts.innerHTML = (state.artifacts || []).filter((item) => typeof item.url === 'string' && item.url.startsWith('blob:'))
-        .map((item) => `<a href="${h(item.url)}" download="${h(item.fileName)}">下载 ${h(item.fileName)}</a>`).join('<br>');
+        .map((item) => `<a href="${h(item.url)}" download="${h(item.fileName)}">Tải ${h(item.fileName)}</a>`).join('<br>');
 }
 
 function feedback(root, message, kind = '') {
@@ -261,7 +261,7 @@ function refreshAgentProfileOptions(root) {
     const select = root.querySelector('[data-agent-profile]');
     if (!select) return;
     const previous = select.value;
-    const options = ['<option value="">— 选择已保存方案 —</option>', ...config.getApiProfiles().map((profile) => `<option value="${h(profile.id)}">${h(profile.name)}${profile.model ? ` · ${h(profile.model)}` : ''}</option>`)];
+    const options = ['<option value="">— Chọn phương án đã lưu —</option>', ...config.getApiProfiles().map((profile) => `<option value="${h(profile.id)}">${h(profile.name)}${profile.model ? ` · ${h(profile.model)}` : ''}</option>`)];
     select.innerHTML = options.join('');
     select.value = config.getApiProfiles().some((profile) => profile.id === previous) ? previous : '';
 }
@@ -274,7 +274,7 @@ async function applyAgentProfile(root, controller, profile) {
     root.__agentSettings = { ...(root.__agentSettings || {}), ...(saved || patch) };
     updateAgentControls(root, controller.getState());
     const status = root.querySelector('[data-agent-save-status]');
-    if (status) status.textContent = `已应用：${profile.name}`;
+    if (status) status.textContent = `Đã áp dụng: ${profile.name}`;
 }
 
 function saveAgentCurrentProfile(root, controller) {
@@ -286,7 +286,7 @@ function saveAgentCurrentProfile(root, controller) {
     const name = String(nameInput?.value || '').trim();
     if (!name) {
         const status = root.querySelector('[data-agent-save-status]');
-        if (status) status.textContent = '请填写方案名称';
+        if (status) status.textContent = 'Hãy điền tên phương án';
         nameInput?.focus();
         return;
     }
@@ -296,7 +296,7 @@ function saveAgentCurrentProfile(root, controller) {
     refreshAgentProfileOptions(root);
     globalThis.window?.dispatchEvent?.(new CustomEvent('ruby:api-profiles-changed'));
     const status = root.querySelector('[data-agent-save-status]');
-    if (status) status.textContent = `已保存：${name}`;
+    if (status) status.textContent = `Đã lưu: ${name}`;
 }
 
 function bindControls(root, controller, settings) {
@@ -312,13 +312,13 @@ function bindControls(root, controller, settings) {
         if (modeButton && root.contains(modeButton)) {
             const nextMode = modeButton.dataset.agentMode;
             if (nextMode !== 'steps' && nextMode !== 'agent') return;
-            feedback(root, '正在切换模式…');
+            feedback(root, 'Đang chuyển chế độ…');
             try {
                 await controller.setMode(nextMode);
                 updateAgentControls(root, controller.getState());
-                feedback(root, nextMode === 'agent' ? 'Agent 模式已启用' : '步骤写卡模式已启用', 'success');
+                feedback(root, nextMode === 'agent' ? 'Đã bật chế độ Agent' : 'Đã bật chế độ viết thẻ theo bước', 'success');
             } catch (error) {
-                feedback(root, `模式切换失败：${asText(error?.message || error)}`, 'error');
+                feedback(root, `Chuyển chế độ thất bại: ${asText(error?.message || error)}`, 'error');
             }
             return;
         }
@@ -327,9 +327,9 @@ function bindControls(root, controller, settings) {
         if (!button || !root.contains(button) || actionPending) return;
         const action = button.dataset.agentAction;
         const actions = {
-            stop: ['正在停止…', () => controller.stop(), '已请求停止，已完成的修改会保留'],
-            reset: ['正在清除 Agent 上下文…', () => controller.resetConversation(), 'Agent 上下文已清除'],
-            refresh: ['正在刷新范围…', () => controller.refreshScope(), '范围已刷新'],
+            stop: ['Đang dừng…', () => controller.stop(), 'Đã yêu cầu dừng, các chỉnh sửa đã xong sẽ được giữ lại'],
+            reset: ['Đang xoá ngữ cảnh Agent…', () => controller.resetConversation(), 'Đã xoá ngữ cảnh Agent'],
+            refresh: ['Đang làm mới phạm vi…', () => controller.refreshScope(), 'Đã làm mới phạm vi'],
         };
         const selected = actions[action];
         if (!selected) return;
@@ -341,7 +341,7 @@ function bindControls(root, controller, settings) {
             updateAgentControls(root, controller.getState());
             feedback(root, selected[2], 'success');
         } catch (error) {
-            feedback(root, `操作失败：${asText(error?.message || error)}`, 'error');
+            feedback(root, `Thao tác thất bại: ${asText(error?.message || error)}`, 'error');
         } finally {
             actionPending = false;
             if (button.isConnected) button.disabled = false;
@@ -354,11 +354,11 @@ function bindControls(root, controller, settings) {
             const profile = config.getApiProfiles().find((item) => item.id === profileSelect.value);
             if (!profile) return;
             const status = root.querySelector('[data-agent-save-status]');
-            if (status) status.textContent = '应用中…';
+            if (status) status.textContent = 'Đang áp dụng…';
             try {
                 await applyAgentProfile(root, controller, profile);
             } catch (error) {
-                if (status) status.textContent = `应用失败：${asText(error?.message || error)}`;
+                if (status) status.textContent = `Áp dụng thất bại: ${asText(error?.message || error)}`;
             } finally {
                 profileSelect.value = '';
             }
@@ -370,22 +370,22 @@ function bindControls(root, controller, settings) {
         const value = settingValue(input);
         if (value == null || (key === 'connection' && !['ruby', 'main', 'custom'].includes(value))) {
             const status = root.querySelector('[data-agent-save-status]');
-            if (status) status.textContent = '请输入有效值';
+            if (status) status.textContent = 'Hãy nhập giá trị hợp lệ';
             return;
         }
         const status = root.querySelector('[data-agent-save-status]');
-        if (status) status.textContent = '保存中…';
+        if (status) status.textContent = 'Đang lưu…';
         try {
             const saved = await controller.saveSettings({ [key]: value });
             Object.assign(settings, saved || { [key]: value });
             input.value = String(settings[key]);
             root.__agentSettings = { ...settings };
             updateAgentControls(root, controller.getState());
-            if (status) status.textContent = '已保存';
+            if (status) status.textContent = 'Đã lưu';
         } catch (error) {
             input.value = String(settings[key] ?? '');
             updateAgentControls(root, controller.getState());
-            if (status) status.textContent = `保存失败：${asText(error?.message || error)}`;
+            if (status) status.textContent = `Lưu thất bại: ${asText(error?.message || error)}`;
         }
     };
 

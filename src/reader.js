@@ -1,3 +1,4 @@
+import { clipEnd, clipStart } from './vi-text.js';
 import { ctx, log } from './env.js';
 import { resolveConfig } from './config.js';
 
@@ -209,7 +210,7 @@ export function resyncBookmarksAfterDeletion(deletedOldOrdinals, currentAiCount)
 export function incrementalRead(taskKey, customTags = [], options = {}) {
     const c = ctx();
     const liveChat = c?.chat || [];
-    const charName = c?.name2 || c?.characters?.[c?.characterId]?.name || '角色';
+    const charName = c?.name2 || c?.characters?.[c?.characterId]?.name || 'nhân vật';
     const totalOrd = countAiReplies(liveChat);
     if (totalOrd <= 0) return { text: '', startFloor: 0, endFloor: 0, count: 0 };
 
@@ -247,8 +248,8 @@ export function incrementalRead(taskKey, customTags = [], options = {}) {
         text = cleanText(text);
         // 专注阅读（skim）：每层只保留首 head 字 + 尾 tail 字——导演排期不需要全文，其他参考照旧
         if (options.skim && Number.isFinite(options.skim.head) && options.skim.head >= 0 && text.length > (options.skim.head || 0) + (options.skim.tail || 0)) {
-            const headPart = text.slice(0, options.skim.head);
-            const tailPart = (options.skim.tail || 0) > 0 ? `……${text.slice(-options.skim.tail)}` : '……';
+            const headPart = clipStart(text, options.skim.head);
+            const tailPart = (options.skim.tail || 0) > 0 ? `……${clipEnd(text, options.skim.tail)}` : '……';
             text = `${headPart}${tailPart}`;
         }
         if (text) lines.push(`【${role}】${text}`);
@@ -265,7 +266,7 @@ export function incrementalRead(taskKey, customTags = [], options = {}) {
 export function readFloorsRange(fromOrdinal, toOrdinal, customTags = []) {
     const c = ctx();
     const liveChat = c?.chat || [];
-    const charName = c?.name2 || c?.characters?.[c?.characterId]?.name || '角色';
+    const charName = c?.name2 || c?.characters?.[c?.characterId]?.name || 'nhân vật';
     if (!Number.isFinite(fromOrdinal) || !Number.isFinite(toOrdinal) || fromOrdinal > toOrdinal || fromOrdinal < 1) {
         return { text: '', count: 0 };
     }
@@ -321,27 +322,27 @@ export function renderLittleWhiteBoxSummary(s) {
     const lines = [];
 
     if (s.characters.length > 0) {
-        lines.push(`主要人物: ${s.characters.join('、')}`);
+        lines.push(`Nhân vật chính: ${s.characters.join(', ')}`);
     }
 
     if (s.arcs.length > 0) {
-        lines.push('剧情阶段:');
+        lines.push('Giai đoạn cốt truyện:');
         for (const arc of s.arcs.slice(0, 12)) {
             const name = arc?.name || arc?.title || arc?.label || '';
             const desc = arc?.description || arc?.summary || arc?.progress || '';
-            if (name || desc) lines.push(`  - ${name}${desc ? `：${desc}` : ''}`);
+            if (name || desc) lines.push(`  - ${name}${desc ? `: ${desc}` : ''}`);
         }
     }
 
     if (s.events.length > 0) {
-        lines.push('关键事件:');
+        lines.push('Sự kiện then chốt:');
         for (const ev of s.events.slice(0, 40)) {
-            const people = Array.isArray(ev?.participants) && ev.participants.length > 0 ? `［${ev.participants.join('/')}］` : '';
+            const people = Array.isArray(ev?.participants) && ev.participants.length > 0 ? ` [${ev.participants.join('/')}]` : '';
             const summary = String(ev?.summary || '').trim();
             const moments = Array.isArray(ev?.moments) ? ev.moments.map((m) => String(m?.text || '').trim()).filter(Boolean) : [];
             if (!summary && moments.length === 0) continue;
             if (summary) lines.push(`  - ${people}${summary}`);
-            for (const mo of moments.slice(0, 4)) lines.push(`    · 动态：${mo}`);
+            for (const mo of moments.slice(0, 4)) lines.push(`    · Diễn biến: ${mo}`);
         }
     }
 
@@ -349,13 +350,13 @@ export function renderLittleWhiteBoxSummary(s) {
         // 按 s（主体）分组：角色名 → 谓词: 宾语
         const bySubject = new Map();
         for (const f of s.facts) {
-            const subj = String(f?.s || '').trim() || '未知';
+            const subj = String(f?.s || '').trim() || 'Không rõ';
             if (!bySubject.has(subj)) bySubject.set(subj, []);
             const p = String(f?.p || '').trim();
             const o = String(f?.o || '').trim();
             if (p || o) bySubject.get(subj).push(`${p ? `${p}: ` : ''}${o}`);
         }
-        lines.push('人物状态事实:');
+        lines.push('Dữ kiện trạng thái nhân vật:');
         for (const [subj, items] of bySubject) {
             lines.push(`  ${subj}:`);
             for (const item of items.slice(0, 15)) lines.push(`    - ${item}`);
@@ -541,21 +542,21 @@ export async function getShujukuSummary(books) {
             const body = lines.filter(Boolean).join('\n').trim();
             if (body) sections.push(`【${title}】\n${body}`);
         };
-        if (outline) push('龙血玄黄·数据库·剧情大纲', [outline]);
+        if (outline) push('Long Huyết Huyền Hoàng · CSDL · đại cương cốt truyện', [outline]);
         if (activeSummaryRows.length > 0) {
-            push('龙血玄黄·数据库·总结表', [shujukuExtractHeaderLine(memoryStart), ...activeSummaryRows.map((r) => r.content)]);
+            push('Long Huyết Huyền Hoàng · CSDL · bảng tóm tắt', [shujukuExtractHeaderLine(memoryStart), ...activeSummaryRows.map((r) => r.content)]);
         }
         if (personRows.length > 0) {
-            push('龙血玄黄·数据库·重要人物', [shujukuExtractHeaderLine(personsHeader), ...personRows.map((r) => r.content)]);
+            push('Long Huyết Huyền Hoàng · CSDL · nhân vật quan trọng', [shujukuExtractHeaderLine(personsHeader), ...personRows.map((r) => r.content)]);
         }
         for (const [name, group] of exportGroups) {
             if (group.rows.length > 0) {
                 const header = shujukuExtractHeaderLine(group.header) || shujukuExtractHeaderLine(group.wrapperHeader);
-                push(`龙血玄黄·数据库·${name}`, [header, ...group.rows.map((r) => r.content)]);
+                push(`Long Huyết Huyền Hoàng · CSDL · ${name}`, [header, ...group.rows.map((r) => r.content)]);
             }
-            for (const w of group.wholes) push(`龙血玄黄·数据库·${name}`, [w]);
+            for (const w of group.wholes) push(`Long Huyết Huyền Hoàng · CSDL · ${name}`, [w]);
         }
-        if (readableData) push('龙血玄黄·数据库·当前数据表', [readableData]);
+        if (readableData) push('Long Huyết Huyền Hoàng · CSDL · bảng dữ liệu hiện tại', [readableData]);
         return sections;
     };
 
@@ -620,7 +621,7 @@ function yuzukiRecordIntervals(record) {
     }
     const raw = String(record?.values?.['楼层数'] || record?.values?.range || record?.values?.['楼层范围'] || record?.values?.['楼层'] || '');
     const intervals = [];
-    for (const m of raw.matchAll(/(\d+)\s*(?:-|~|－|—|至|到)\s*(\d+)/g)) {
+    for (const m of raw.matchAll(/(\d+)\s*(?:-|~|－|–|—|至|到|đến|tới)\s*(\d+)/g)) {
         let start = Math.max(0, Math.round(Number(m[1])));
         let end = Math.max(0, Math.round(Number(m[2])));
         if (start > end) [start, end] = [end, start];
@@ -645,7 +646,7 @@ function yuzukiBoundary(records) {
     return end;
 }
 
-const yuzukiCut = (s, max) => (s.length > max ? `${s.slice(0, max)}…（已截断）` : s);
+const yuzukiCut = (s, max) => (s.length > max ? `${s.slice(0, max)}… (đã cắt)` : s);
 
 function yuzukiRenderRecord(record, index) {
     const v = record?.values || {};
@@ -656,13 +657,13 @@ function yuzukiRenderRecord(record, index) {
     const unresolved = String(v['未解决问题'] || '').trim();
     const note = String(v['备注'] || '').trim();
     if (!title && !content && !floors) return '';
-    const label = title || `总结#${index + 1}`;
-    const head = floors ? `【${label}（覆盖楼层 ${floors.split(/\n+/).join('、')}）】` : `【${label}】`;
+    const label = title || `Tóm tắt #${index + 1}`;
+    const head = floors ? `【${label} (bao gồm tầng ${floors.split(/\n+/).join(', ')})】` : `【${label}】`;
     const lines = [head];
-    if (chars) lines.push(`核心角色: ${chars}`);
-    if (content) lines.push(`内容: ${yuzukiCut(content, YUZUKI_MAX_RECORD_CHARS)}`);
-    if (unresolved) lines.push(`未解决问题: ${unresolved}`);
-    if (note) lines.push(`备注: ${note}`);
+    if (chars) lines.push(`Nhân vật cốt lõi: ${chars}`);
+    if (content) lines.push(`Nội dung: ${yuzukiCut(content, YUZUKI_MAX_RECORD_CHARS)}`);
+    if (unresolved) lines.push(`Vấn đề chưa giải quyết: ${unresolved}`);
+    if (note) lines.push(`Ghi chú: ${note}`);
     return lines.join('\n');
 }
 
@@ -703,7 +704,7 @@ export function getYuzukiSummary(includePlot = true) {
         const plotLines = yuzukiPlotLines(state);
         if (plotLines.length > 0) {
             const kept = plotLines.slice(-YUZUKI_MAX_PLOT_LINES);
-            parts.push(`【剧情摘要时间线（最近${kept.length}条）】\n${kept.join('\n')}`);
+            parts.push(`【Dòng thời gian tóm lược cốt truyện (${kept.length} mục gần nhất)】\n${kept.join('\n')}`);
         }
     }
     if (parts.length === 0) return null;
@@ -728,10 +729,10 @@ export function getYuzukiStatus() {
 const BAIBAIBOOK_MAX_TOTAL_CHARS = 40000;
 
 const AFFINITY_INNER_LABELS = {
-    '-2': '强烈反感', '-1': '不喜欢', '0': '无明显好恶', '1': '有好感', '2': '感情深厚',
+    '-2': 'cực kỳ ác cảm', '-1': 'không thích', '0': 'không rõ yêu ghét', '1': 'có thiện cảm', '2': 'tình cảm sâu đậm',
 };
 const AFFINITY_OUTER_LABELS = {
-    '-2': '明显敌对', '-1': '冷淡疏远', '0': '不明显亲近或排斥', '1': '友善亲近', '2': '明显亲近、积极表达',
+    '-2': 'thù địch rõ rệt', '-1': 'lạnh nhạt, xa cách', '0': 'không tỏ ra gần gũi hay bài xích', '1': 'thân thiện, gần gũi', '2': 'gần gũi rõ rệt, chủ động thể hiện',
 };
 
 function baibaibookAffinityLabel(value, labels) {
@@ -760,121 +761,121 @@ function renderBaibaibookSummary(s) {
     if (s.coverage && s.coverage.complete === false) {
         const missing = Array.isArray(s.coverage.missingAiFloors) ? s.coverage.missingAiFloors : [];
         if (missing.length > 0) {
-            lines.push(`⚠️ 记忆不完整：缺失AI楼层 ${missing.join('、')}`);
+            lines.push(`⚠️ Ký ức không đầy đủ: thiếu tầng AI ${missing.join(', ')}`);
         }
     }
 
     // 当前状态
     if (s.state) {
         const parts = [];
-        if (s.state.time) parts.push(`时间: ${s.state.time}`);
-        if (s.state.location) parts.push(`地点: ${s.state.location}`);
+        if (s.state.time) parts.push(`Thời gian: ${s.state.time}`);
+        if (s.state.location) parts.push(`Địa điểm: ${s.state.location}`);
         if (Array.isArray(s.state.locationPath) && s.state.locationPath.length > 0) {
-            parts.push(`位置: ${s.state.locationPath.join(' > ')}`);
+            parts.push(`Vị trí: ${s.state.locationPath.join(' > ')}`);
         }
-        if (parts.length > 0) lines.push(`【当前状态】\n${parts.join('；')}`);
+        if (parts.length > 0) lines.push(`【Trạng thái hiện tại】\n${parts.join('; ')}`);
     }
 
     // 主角
     if (s.protagonist) {
         const p = s.protagonist;
         const parts = [];
-        if (p.gender) parts.push(`性别: ${p.gender}`);
-        if (p.identity) parts.push(`身份: ${p.identity}`);
-        if (p.appearance) parts.push(`外貌: ${p.appearance}`);
-        if (p.outfit) parts.push(`穿着: ${p.outfit}`);
-        if (p.condition) parts.push(`状态: ${p.condition}`);
-        if (parts.length > 0) lines.push(`【主角】\n${parts.join('；')}`);
+        if (p.gender) parts.push(`Giới tính: ${p.gender}`);
+        if (p.identity) parts.push(`Thân phận: ${p.identity}`);
+        if (p.appearance) parts.push(`Ngoại hình: ${p.appearance}`);
+        if (p.outfit) parts.push(`Trang phục: ${p.outfit}`);
+        if (p.condition) parts.push(`Trạng thái: ${p.condition}`);
+        if (parts.length > 0) lines.push(`【Nhân vật chính】\n${parts.join('; ')}`);
     }
 
     // NPC（含好感与外在态度）
     if (Array.isArray(s.npcs) && s.npcs.length > 0) {
-        lines.push('【登场人物】');
+        lines.push('【Nhân vật xuất hiện】');
         for (const npc of s.npcs) {
             const parts = [];
             if (npc.name) parts.push(npc.name);
-            if (npc.identity) parts.push(`身份: ${npc.identity}`);
-            if (npc.appearance) parts.push(`外貌: ${npc.appearance}`);
-            if (npc.outfit) parts.push(`穿着: ${npc.outfit}`);
-            if (npc.condition) parts.push(`状态: ${npc.condition}`);
-            if (npc.personality) parts.push(`性格: ${npc.personality}`);
-            if (npc.tier) parts.push(`分级: ${npc.tier}`);
+            if (npc.identity) parts.push(`Thân phận: ${npc.identity}`);
+            if (npc.appearance) parts.push(`Ngoại hình: ${npc.appearance}`);
+            if (npc.outfit) parts.push(`Trang phục: ${npc.outfit}`);
+            if (npc.condition) parts.push(`Trạng thái: ${npc.condition}`);
+            if (npc.personality) parts.push(`Tính cách: ${npc.personality}`);
+            if (npc.tier) parts.push(`Phân cấp: ${npc.tier}`);
             const inner = baibaibookAffinityLabel(npc.affinityInner, AFFINITY_INNER_LABELS);
             const outer = baibaibookAffinityLabel(npc.affinityOuter, AFFINITY_OUTER_LABELS);
-            if (inner) parts.push(`内心好感: ${inner}`);
-            if (outer) parts.push(`外在态度: ${outer}`);
-            if (npc.affinityNote) parts.push(`好感说明: ${npc.affinityNote}`);
-            if (parts.length > 1) lines.push(`  - ${parts.join('；')}`);
+            if (inner) parts.push(`Thiện cảm trong lòng: ${inner}`);
+            if (outer) parts.push(`Thái độ bên ngoài: ${outer}`);
+            if (npc.affinityNote) parts.push(`Giải thích thiện cảm: ${npc.affinityNote}`);
+            if (parts.length > 1) lines.push(`  - ${parts.join('; ')}`);
         }
     }
 
     // 物品清单
     if (Array.isArray(s.items) && s.items.length > 0) {
-        lines.push('【物品清单】');
+        lines.push('【Danh sách vật phẩm】');
         for (const item of s.items) {
             const parts = [];
             if (item.name) parts.push(item.name);
-            if (item.description) parts.push(`描述: ${item.description}`);
-            if (item.location) parts.push(`位置: ${item.location}`);
-            if (item.quantity !== undefined && item.quantity !== null) parts.push(`数量: ${item.quantity}`);
-            if (item.status) parts.push(`状态: ${item.status}`);
-            if (parts.length > 1) lines.push(`  - ${parts.join('；')}`);
+            if (item.description) parts.push(`Mô tả: ${item.description}`);
+            if (item.location) parts.push(`Vị trí: ${item.location}`);
+            if (item.quantity !== undefined && item.quantity !== null) parts.push(`Số lượng: ${item.quantity}`);
+            if (item.status) parts.push(`Trạng thái: ${item.status}`);
+            if (parts.length > 1) lines.push(`  - ${parts.join('; ')}`);
         }
     }
 
     // 物品变动日志（取最近20条）
     if (Array.isArray(s.itemLog) && s.itemLog.length > 0) {
-        lines.push('【物品变动日志】');
+        lines.push('【Nhật ký thay đổi vật phẩm】');
         for (const log of s.itemLog.slice(-20)) {
             const parts = [];
             if (log.action) parts.push(log.action);
             if (log.item) parts.push(log.item);
             if (log.detail) parts.push(log.detail);
-            if (log.floor !== undefined && log.floor !== null) parts.push(`楼层: ${log.floor}`);
-            if (parts.length > 0) lines.push(`  - ${parts.join('；')}`);
+            if (log.floor !== undefined && log.floor !== null) parts.push(`Tầng: ${log.floor}`);
+            if (parts.length > 0) lines.push(`  - ${parts.join('; ')}`);
         }
     }
 
     // 计划与悬念
     if (Array.isArray(s.plans) && s.plans.length > 0) {
-        lines.push('【计划与悬念】');
+        lines.push('【Kế hoạch và nút thắt】');
         for (const plan of s.plans) {
             const parts = [];
             if (plan.title) parts.push(plan.title);
             if (plan.description) parts.push(plan.description);
-            if (plan.status) parts.push(`状态: ${plan.status}`);
-            if (parts.length > 0) lines.push(`  - ${parts.join('；')}`);
+            if (plan.status) parts.push(`Trạng thái: ${plan.status}`);
+            if (parts.length > 0) lines.push(`  - ${parts.join('; ')}`);
         }
     }
 
     // 场景
     if (Array.isArray(s.scenes) && s.scenes.length > 0) {
-        lines.push('【场景】');
+        lines.push('【Cảnh】');
         for (const scene of s.scenes) {
             const parts = [];
             if (scene.name) parts.push(scene.name);
-            if (scene.path) parts.push(`路径: ${scene.path}`);
+            if (scene.path) parts.push(`Đường dẫn: ${scene.path}`);
             if (scene.description) parts.push(scene.description);
-            if (parts.length > 0) lines.push(`  - ${parts.join('；')}`);
+            if (parts.length > 0) lines.push(`  - ${parts.join('; ')}`);
         }
     }
 
     // 生活档案
     if (Array.isArray(s.lifeDetails) && s.lifeDetails.length > 0) {
-        lines.push('【生活档案】');
+        lines.push('【Hồ sơ đời sống】');
         for (const detail of s.lifeDetails) {
             const parts = [];
             if (detail.subject) parts.push(detail.subject);
             if (detail.text) parts.push(detail.text);
-            if (Array.isArray(detail.topics) && detail.topics.length > 0) parts.push(`话题: ${detail.topics.join('、')}`);
-            if (detail.tier) parts.push(`层级: ${detail.tier}`);
-            if (parts.length > 0) lines.push(`  - ${parts.join('；')}`);
+            if (Array.isArray(detail.topics) && detail.topics.length > 0) parts.push(`Chủ đề: ${detail.topics.join(', ')}`);
+            if (detail.tier) parts.push(`Tầng bậc: ${detail.tier}`);
+            if (parts.length > 0) lines.push(`  - ${parts.join('; ')}`);
         }
     }
 
     // 自定义变量
     if (s.vars && typeof s.vars === 'object' && Object.keys(s.vars).length > 0) {
-        lines.push('【自定义变量】');
+        lines.push('【Biến tuỳ chỉnh】');
         for (const [key, value] of Object.entries(s.vars)) {
             const v = typeof value === 'object' ? JSON.stringify(value) : String(value);
             lines.push(`  ${key}: ${v}`);
@@ -884,7 +885,7 @@ function renderBaibaibookSummary(s) {
     let text = lines.join('\n');
     // 防膨胀：超出上限截断（保留靠前部分）
     if (text.length > BAIBAIBOOK_MAX_TOTAL_CHARS) {
-        text = text.slice(0, BAIBAIBOOK_MAX_TOTAL_CHARS) + '…（已截断）';
+        text = text.slice(0, BAIBAIBOOK_MAX_TOTAL_CHARS) + '… (đã cắt)';
     }
     return text;
 }

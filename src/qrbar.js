@@ -48,8 +48,8 @@ function refreshState() {
     const main = barEl.querySelector('.ruby-qr-main');
     if (main) {
         main.title = cw.active
-            ? `RUBY写卡会话 · 当前步骤 ${cw.stepId || '—'}（点击打开写卡面板）`
-            : '打开 RUBY 面板';
+            ? `Phiên RUBY viết thẻ · bước hiện tại ${cw.stepId || '—'} (bấm để mở bảng viết thẻ)`
+            : 'Mở bảng RUBY';
     }
 }
 

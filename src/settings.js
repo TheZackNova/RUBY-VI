@@ -57,31 +57,31 @@ export function initSettingsDrawer() {
     drawer.innerHTML = `
         <div class="inline-drawer">
             <div class="inline-drawer-toggle inline-drawer-header">
-                <b>RUBY 分析器</b>
+                <b>Bộ phân tích RUBY</b>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content">
                 <label class="checkbox_label">
                     <input id="ruby_ext_orb_toggle" type="checkbox">
-                    <span>显示悬浮球</span>
+                    <span>Hiện bóng nổi</span>
                 </label>
                 <div class="ra-ext-row">
-                    <span>悬浮球大小 <span id="ruby_ext_orb_size_val">60</span>px</span>
+                    <span>Cỡ bóng nổi <span id="ruby_ext_orb_size_val">60</span>px</span>
                     <input id="ruby_ext_orb_size" type="range" min="32" max="60" step="2" style="flex:1;max-width:170px;">
                 </div>
-                <div class="ra-ext-tip">拉条向左缩小悬浮球（当前 60px 为最大）；关闭悬浮球后仍可用 <code>/ruby</code> 命令打开面板</div>
+                <div class="ra-ext-tip">Kéo sang trái để thu nhỏ bóng nổi (60px hiện tại là lớn nhất); tắt bóng nổi rồi vẫn dùng được lệnh <code>/ruby</code> để mở bảng</div>
                 <label class="checkbox_label">
                     <input id="ruby_ext_dark_toggle" type="checkbox">
-                    <span>黑夜模式</span>
+                    <span>Chế độ tối</span>
                 </label>
-                <div class="ra-ext-tip">默认跟随系统外观，手动切换后记住你的选择；面板右上角也有 🌙/☀️ 切换按钮</div>
+                <div class="ra-ext-tip">Mặc định theo giao diện hệ thống, đổi tay thì sẽ nhớ lựa chọn của bạn; góc trên bên phải bảng cũng có nút 🌙/☀️</div>
                 <div class="ra-ext-divider"></div>
                 <div class="ra-cb-section">
                     <div class="ra-cb-head">
-                        <b>📖 生成的角色分析聊天书</b>
-                        <button id="ruby_ext_cb_refresh" class="ra-cb-refresh" title="刷新列表">🔄</button>
+                        <b>📖 Sách phân tích nhân vật đã tạo</b>
+                        <button id="ruby_ext_cb_refresh" class="ra-cb-refresh" title="Làm mới danh sách">🔄</button>
                     </div>
-                    <div class="ra-ext-tip">游玩时角色分析器写入的聊天世界书自动登记在此，按角色卡分组（默认收起）。点击书名打开对应世界书；✕ 仅从列表移除（不删除世界书）。</div>
+                    <div class="ra-ext-tip">Worldbook trò chuyện do bộ phân tích ghi khi chơi sẽ tự được ghi vào đây, nhóm theo thẻ nhân vật (mặc định thu gọn). Bấm tên sách để mở; ✕ chỉ gỡ khỏi danh sách (không xoá worldbook).</div>
                     <div id="ruby_ext_cb_list" class="ra-cb-list"></div>
                 </div>
             </div>
@@ -170,7 +170,7 @@ function openWorldBook(bookName) {
                 if (opt) { sel.val(opt.value).trigger('change'); return; }
             }
         }
-        window.toastr?.warning?.(`未在世界书列表中找到「${bookName}」（可能对应聊天未打开）`);
+        window.toastr?.warning?.(`Không thấy “${bookName}” trong danh sách worldbook (có thể cuộc trò chuyện tương ứng chưa mở)`);
     } catch (e) {
         warn(`open world book failed: ${e?.message || e}`);
     }
@@ -183,7 +183,7 @@ function renderGeneratedChatBooks() {
 
     const books = config.getGeneratedChatBooks();
     if (books.length === 0) {
-        list.innerHTML = '<div class="ra-cb-empty">暂无已生成的分析聊天书（游玩时分析器写入后会自动登记）</div>';
+        list.innerHTML = '<div class="ra-cb-empty">Chưa tạo sách phân tích nào (bộ phân tích ghi khi chơi thì sẽ tự ghi vào đây)</div>';
         return;
     }
 
@@ -192,13 +192,13 @@ function renderGeneratedChatBooks() {
     for (const b of books) {
         const gKey = b.characterAvatar || b.characterName || '__unknown__';
         if (!groups.has(gKey)) {
-            groups.set(gKey, { name: b.characterName || '未知角色', items: [] });
+            groups.set(gKey, { name: b.characterName || 'Nhân vật không rõ', items: [] });
         }
         groups.get(gKey).items.push(b);
     }
     // 角色名排序；组内按更新时间倒序（最新在前）
     const sortedGroups = [...groups.entries()]
-        .sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh-Hans-CN'));
+        .sort((a, b) => a[1].name.localeCompare(b[1].name, 'vi'));
 
     list.innerHTML = sortedGroups.map(([gKey, g]) => {
         g.items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -206,8 +206,8 @@ function renderGeneratedChatBooks() {
         const items = g.items.map((b, idx) => `
             <div class="ra-cb-item">
                 <span class="ra-cb-idx">${idx + 1}.</span>
-                <a class="ra-cb-link" data-book="${h(b.chatBookName)}" title="点击打开世界书">${h(b.chatBookName)}</a>
-                <button class="ra-cb-remove" data-key="${h(b.key)}" title="从列表移除（不删除世界书）">✕</button>
+                <a class="ra-cb-link" data-book="${h(b.chatBookName)}" title="Bấm để mở worldbook">${h(b.chatBookName)}</a>
+                <button class="ra-cb-remove" data-key="${h(b.key)}" title="Gỡ khỏi danh sách (không xoá worldbook)">✕</button>
             </div>`).join('');
         return `
         <div class="ra-cb-group ${expanded ? '' : 'collapsed'}" data-group="${h(gKey)}">
@@ -242,7 +242,7 @@ function renderGeneratedChatBooks() {
             e.stopPropagation();
             const key = btn.dataset.key;
             if (!key) return;
-            if (!window.confirm('从列表移除这条登记？（不会删除世界书本身）')) return;
+            if (!window.confirm('Gỡ mục này khỏi danh sách? (Không xoá worldbook)')) return;
             config.unregisterGeneratedChatBook(key);
             renderGeneratedChatBooks();
         });

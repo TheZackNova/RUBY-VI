@@ -1,3 +1,4 @@
+import { matchesSearch, nfc } from './vi-text.js';
 import { ctx, st, q, log, warn } from './env.js';
 
 export async function getCharBookName() {
@@ -52,7 +53,7 @@ function entryKeys(entry) {
     const list = Array.isArray(raw) ? raw : (raw !== undefined && raw !== null ? [raw] : []);
     const keys = [];
     for (const item of list) {
-        const s = String(item ?? '').trim();
+        const s = nfc(item).trim();
         if (!s) continue;
         keys.push(s);
         if (s.includes(',')) {
@@ -74,7 +75,7 @@ export async function findEntry(book, exactKey) {
     if (!book || !exactKey) return null;
     const data = await loadBookData(book);
     if (!data?.entries || typeof data.entries !== 'object') return null;
-    const target = String(exactKey).trim();
+    const target = nfc(exactKey).trim();
     if (!target) return null;
     for (const [uid, entry] of Object.entries(data.entries)) {
         if (entryKeys(entry).includes(target)) {
@@ -91,7 +92,7 @@ export async function findEntry(book, exactKey) {
  * 纯读：不创建书、不写条目、不改状态。
  */
 async function readEntriesFromBook(book, key, { all = false } = {}) {
-    const wanted = String(key || '').trim();
+    const wanted = nfc(key).trim();
     const data = await loadBookData(book);
     if (!data?.entries || typeof data.entries !== 'object') return [];
 
@@ -107,6 +108,7 @@ async function readEntriesFromBook(book, key, { all = false } = {}) {
 
     const exact = [];
     const fuzzy = [];
+    const folded = []; // gõ không dấu: xếp sau mọi kết quả khớp có dấu
     for (const [uid, entry] of Object.entries(data.entries)) {
         const keys = entryKeys(entry);
         if (keys.length === 0 && !wanted) continue; // 无关键词时跳过无键条目
@@ -116,8 +118,11 @@ async function readEntriesFromBook(book, key, { all = false } = {}) {
             exact.push(recordOf(uid, entry));
         } else if (keys.some((k) => k.includes(wanted))) {
             fuzzy.push(recordOf(uid, entry));
+        } else if (keys.some((k) => matchesSearch(k, wanted))) {
+            folded.push(recordOf(uid, entry));
         }
     }
+    fuzzy.push(...folded);
 
     if (all) {
         const exactUids = new Set(exact.map((r) => r.uid));
@@ -727,7 +732,7 @@ async function writeVerifiedEntryNow(book, options, { origin, guard }) {
 export async function writeEntryContent(book, key, content) {
     if (!book || !key) throw new Error('chat book or entry key missing');
     const found = await findEntry(book, key);
-    if (!found) throw new Error(`未找到输出条目：${key}`);
+    if (!found) throw new Error(`Không tìm thấy mục đầu ra: ${key}`);
     const contentVar = `_ruby_restore_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
     await st(`/setvar key=${contentVar} ${q(String(content ?? ''))}`);
     await st(`/getvar ${contentVar} | /setentryfield file=${q(book)} uid=${found.uid} field=content`);
@@ -782,7 +787,7 @@ export async function scanBookKeys(bookName) {
             allKeys.push(key);
         }
     }
-    return [...new Set(allKeys)].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    return [...new Set(allKeys)].sort((a, b) => a.localeCompare(b, 'vi'));
 }
 
 /**

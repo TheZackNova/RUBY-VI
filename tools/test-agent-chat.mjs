@@ -50,12 +50,12 @@ test('Agent indicator is outside the native textarea row and never consumes its 
 
 test('composer indicator is red and says waiting while busy, green and says ready when idle', async () => {
     const h = await fixture();
-    const busy = h.api.getAgentComposerStatus({ mode: 'agent', running: true, phase: '请求模型' });
-    assert.equal(busy.tone, 'busy'); assert.match(busy.text, /等待回复/);
-    const reading = h.api.getAgentComposerStatus({ mode: 'agent', running: true, phase: '读取操作范围' });
-    assert.equal(reading.tone, 'busy'); assert.match(reading.text, /读取操作范围/);
-    const idle = h.api.getAgentComposerStatus({ mode: 'agent', running: false, phase: '已完成' });
-    assert.equal(idle.tone, 'idle'); assert.match(idle.text, /空闲.*输入并发送/);
+    const busy = h.api.getAgentComposerStatus({ mode: 'agent', running: true, phase: 'Gọi mô hình' });
+    assert.equal(busy.tone, 'busy'); assert.match(busy.text, /chờ phản hồi/);
+    const reading = h.api.getAgentComposerStatus({ mode: 'agent', running: true, phase: 'Đọc phạm vi thao tác' });
+    assert.equal(reading.tone, 'busy'); assert.match(reading.text, /Đọc phạm vi thao tác/);
+    const idle = h.api.getAgentComposerStatus({ mode: 'agent', running: false, phase: 'Đã hoàn tất' });
+    assert.equal(idle.tone, 'idle'); assert.match(idle.text, /đang rảnh.*nhập và gửi/);
     assert.equal(h.api.getAgentComposerStatus({ mode: 'steps' }).tone, 'off');
 });
 

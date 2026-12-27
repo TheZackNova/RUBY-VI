@@ -2,6 +2,8 @@
 // 监听原生对话通道，捕捉 <ruby新条目>/<ruby更新条目 编号="X"> 标记入库；
 // <ruby合成> 触发合成角色卡：整理干净条目 + 生成 RubyAnalyzer 方案 + 下载 v3 JSON。
 // 完全不干预生成——创作者用自己的预设/API 对话，RUBY 只监听并操作世界书。
+import { clipStart, namesSimilar, nfc } from './vi-text.js';
+import { LANGUAGE_RULE, STEP_LABELS } from './cardwriter-labels.js';
 import { ctx, st, q, log, warn } from './env.js';
 import { isAgentMode } from './agent-mode.js';
 import * as config from './config.js';
@@ -54,7 +56,7 @@ function sessionGuard() {
             && c?.characterId === initial?.characterId && c?.groupId === initial?.groupId
             && c?.getCurrentChatId?.() === chatId;
     };
-    const guard = () => { if (!current()) throw new Error('写卡聊天或角色已切换，已取消旧操作'); };
+    const guard = () => { if (!current()) throw new Error('Cuộc trò chuyện viết thẻ hoặc nhân vật đã đổi, đã huỷ thao tác cũ'); };
     guard.isCurrent = current;
     return guard;
 }
@@ -75,11 +77,12 @@ export function getState() {
 }
 
 export function getStep(stepId) {
-    return CARDWRITER_DATA.steps.find((s) => s.id === stepId) || null;
+    const step = CARDWRITER_DATA.steps.find((s) => s.id === stepId);
+    return step ? { ...step, ...STEP_LABELS[stepId] } : null;
 }
 
 export function getSteps() {
-    return CARDWRITER_DATA.steps.map(({ id, name, optional, tool, special }) => ({ id, name, optional, tool, special: !!special }));
+    return CARDWRITER_DATA.steps.map(({ id, name, optional, tool, special }) => ({ id, name: STEP_LABELS[id]?.name || name, optional, tool, special: !!special }));
 }
 
 function isScanStep(stepId) {
@@ -162,8 +165,8 @@ async function ensureDraftBook() {
         warn(`[cardwriter] named chat book unavailable (${e.message}), falling back to auto name`);
     }
     if (!book) book = String(await st('/getchatbook create=true')).trim();
-    if (!book) throw new Error('无法取得聊天草稿世界书');
-    if (mainBook && book === mainBook) throw new Error('主世界书与聊天世界书是同一本，请先绑定独立的聊天草稿书，避免写卡修改角色主书');
+    if (!book) throw new Error('Không lấy được worldbook nháp của cuộc trò chuyện');
+    if (mainBook && book === mainBook) throw new Error('Worldbook chính và worldbook trò chuyện đang là cùng một sách. Hãy gắn một sách nháp riêng cho cuộc trò chuyện trước, tránh việc viết thẻ sửa vào sách chính của nhân vật');
     return book;
 }
 
@@ -205,12 +208,12 @@ async function saveBook(book, data) {
     await c.saveWorldInfo(book, data, true);
     if (typeof c.getRequestHeaders === 'function') {
         const response = await fetch('/api/worldinfo/get', { method: 'POST', headers: c.getRequestHeaders(), body: JSON.stringify({ name: book }) });
-        if (!response.ok) throw new Error(`世界书保存后回读失败：HTTP ${response.status}`);
+        if (!response.ok) throw new Error(`Đọc lại sau khi lưu worldbook thất bại: HTTP ${response.status}`);
         const saved = await response.json();
         if (JSON.stringify(saved?.entries) !== JSON.stringify(data.entries)) {
             const cached = await c.loadWorldInfo(book);
             if (cached && saved?.entries) Object.assign(cached, saved);
-            throw new Error('世界书保存校验失败，服务器内容与待保存内容不一致');
+            throw new Error('Kiểm tra lưu worldbook thất bại, nội dung trên máy chủ không khớp nội dung cần lưu');
         }
     }
 }
@@ -228,8 +231,8 @@ async function setupBaseEntries(book) {
 
     const rules = await ensureEntryIn(book, entries, RULES_KEY);
     Object.assign(rules, {
-        content: CARDWRITER_DATA.rules,
-        comment: 'RUBY写卡·步骤规则（常驻）',
+        content: `${CARDWRITER_DATA.rules}\n\n${LANGUAGE_RULE}`,
+        comment: 'RUBY viết thẻ · Quy tắc bước (luôn bật)',
         position: POS_AT_DEPTH, depth: DEEP_DEPTH, order: DEEP_ORDER,
         role: ROLE_SYSTEM, constant: true, disable: false,
     });
@@ -237,7 +240,7 @@ async function setupBaseEntries(book) {
     const persona = await ensureEntryIn(book, entries, PERSONA_KEY);
     Object.assign(persona, {
         content: CARDWRITER_DATA.persona,
-        comment: 'RUBY写卡·人设（常驻）',
+        comment: 'RUBY viết thẻ · Nhân cách (luôn bật)',
         position: POS_AT_DEPTH, depth: DEEP_DEPTH, order: DEEP_ORDER - 1,
         role: ROLE_SYSTEM, constant: true, disable: false,
     });
@@ -245,7 +248,7 @@ async function setupBaseEntries(book) {
     const appendix = await ensureEntryIn(book, entries, APPENDIX_KEY);
     Object.assign(appendix, {
         content: CARDWRITER_DATA.appendix,
-        comment: 'RUBY写卡·分析器原理附录（按需）',
+        comment: 'RUBY viết thẻ · Phụ lục nguyên lý bộ phân tích (khi cần)',
         position: POS_AT_DEPTH, depth: 4, order: 100,
         role: ROLE_SYSTEM, constant: true, disable: true,
     });
@@ -278,46 +281,36 @@ function recordKey(stepId, num) {
     return `${RECORD_PREFIX}${stepId}_${safe}`;
 }
 
+// Tên tiếng Việt dài hơn tiếng Trung nhiều, 24 ký tự là không đủ
+const LABEL_MAX_CHARS = 60;
+
 /** 从记录 yaml 提取展示名：character: 行 → 任务名: 行 → 顶层首键 → 兜底 */
 function extractRecordLabel(yamlText) {
-    const s = String(yamlText || '');
-    let m = s.match(/^\s*character:\s*(.+)$/m);
-    if (m) return m[1].trim().replace(/^["']|["']$/g, '').slice(0, 24);
-    m = s.match(/^\s*任务名:\s*(.+)$/m);
-    if (m) return m[1].trim().slice(0, 24);
-    m = s.match(/^\s*任务:\s*(.+)$/m);
-    if (m) return m[1].trim().replace(/^生成/, '').slice(0, 24);
-    m = s.match(/^[^\s#:'"][^:]{0,30}?:(?=[ \t]|$)/m);
+    const s = nfc(yamlText);
+    let m = s.match(/^\s*(?:character|nhân vật):\s*(.+)$/im);
+    if (m) return m[1].trim().replace(/^["']|["']$/g, '').slice(0, LABEL_MAX_CHARS);
+    m = s.match(/^\s*(?:任务名|Tên nhiệm vụ):\s*(.+)$/im);
+    if (m) return clipStart(m[1].trim(), LABEL_MAX_CHARS);
+    m = s.match(/^\s*(?:任务|Nhiệm vụ):\s*(.+)$/im);
+    if (m) return clipStart(m[1].trim().replace(/^(?:生成|Tạo\s+)/i, ''), LABEL_MAX_CHARS);
+    m = s.match(/^[^\s#:'"][^:]{0,60}?:(?=[ \t]|$)/m);
     if (m) return m[0].replace(/:$/, '').trim();
     return '';
 }
 
 /** 记录的身份名（相似度合并用） */
 function extractRecordNames(yamlText) {
-    const s = String(yamlText || '');
+    const s = nfc(yamlText);
     const names = [];
-    let m = s.match(/^\s*character:\s*(.+)$/m);
+    let m = s.match(/^\s*(?:character|nhân vật):\s*(.+)$/im);
     if (m) names.push(m[1].trim().replace(/^["']|["']$/g, ''));
     m = s.match(/生成(.+?)的【/);
     if (m) names.push(m[1].trim());
     if (names.length === 0) {
-        m = s.match(/^[^\s#:'"][^:]{0,30}?:(?=[ \t]|$)/m);
+        m = s.match(/^[^\s#:'"][^:]{0,60}?:(?=[ \t]|$)/m);
         if (m) names.push(m[0].replace(/:$/, '').trim());
     }
-    return names.filter((n) => n && n.length <= 24);
-}
-
-function normName(s) {
-    return String(s || '').toLowerCase().replace(/[\s_-]+/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-export function namesSimilar(a, b) {
-    const na = normName(a);
-    const nb = normName(b);
-    if (!na || !nb) return false;
-    if (na === nb) return true;
-    if (na.length >= 2 && nb.length >= 2) return na.includes(nb) || nb.includes(na);
-    return false;
+    return names.filter((n) => n && n.length <= LABEL_MAX_CHARS);
 }
 
 /** 提取消息中的全部记录标记。返回 [{action:'new'|'update', num, yaml}] */
@@ -392,21 +385,21 @@ function collectRecords(entries) {
 function buildRegistryContent(stepId, records) {
     const allSteps = ['Overview', 'Step3', 'ScanChar', 'ScanChat'].includes(stepId);
     const list = allSteps ? records : records.filter((r) => r.stepId === stepId);
-    const lines = ['【RUBY写卡·编号知识】（本条目由RUBY自动维护，禁止在回复中复述）'];
+    const lines = ['【RUBY viết thẻ · Bảng số hiệu】 (mục này do RUBY tự duy trì, cấm nhắc lại trong câu trả lời)'];
     if (list.length === 0) {
-        lines.push(stepId === 'Overview' ? '全部步骤暂无入库记录。' : `当前步骤（${stepId}）暂无入库记录——首次产出用 <ruby新条目>。`);
+        lines.push(stepId === 'Overview' ? 'Toàn bộ các bước chưa có bản ghi nào.' : `Bước hiện tại (${stepId}) chưa có bản ghi nào — lần đầu ra sản phẩm hãy dùng <ruby新条目>.`);
     } else {
-        const scope = allSteps ? '全部步骤可引用的记录' : `当前步骤（${stepId}）的记录`;
-        lines.push(`${scope}：`);
-        for (const r of list) lines.push(`  ${r.stepId}_${r.num} · ${r.label || '（未命名）'}`);
+        const scope = allSteps ? 'Bản ghi có thể tham chiếu của toàn bộ các bước' : `Bản ghi của bước hiện tại (${stepId})`;
+        lines.push(`${scope}:`);
+        for (const r of list) lines.push(`  ${r.stepId}_${r.num} · ${r.label || '(chưa đặt tên)'}`);
         lines.push('');
-        lines.push(allSteps ? '跨步骤更新必须使用完整编号，如 <ruby更新条目 编号="Step1_001">；仅写001时更新当前步骤。' : '更新已有内容 → <ruby更新条目 编号="编号">（编号取下划线后的部分，如 001）');
-        lines.push('全新交付物 → <ruby新条目>（拿不准归属就开新条目）');
+        lines.push(allSteps ? 'Cập nhật sang bước khác phải dùng số hiệu đầy đủ, ví dụ <ruby更新条目 编号="Step1_001">; chỉ ghi 001 thì cập nhật bước hiện tại.' : 'Cập nhật nội dung đã có → <ruby更新条目 编号="编号"> (số hiệu lấy phần sau dấu gạch dưới, ví dụ 001)');
+        lines.push('Sản phẩm hoàn toàn mới → <ruby新条目> (không chắc thuộc bản ghi nào thì mở mục mới)');
         if (stepId === 'Overview') {
-            lines.push('合成清单的"记录"字段引用上面的 步骤_编号（如 Step3_001）。');
+            lines.push('Trường "记录" trong danh sách hợp thành tham chiếu bước_số hiệu ở trên (ví dụ Step3_001).');
         }
     }
-    lines.push('记录标记只在创作者认可定稿时输出；平时讨论严禁使用。');
+    lines.push('Chỉ xuất thẻ bản ghi khi người viết đã duyệt bản chốt; khi thảo luận bình thường tuyệt đối không dùng.');
     return lines.join('\n');
 }
 
@@ -414,10 +407,10 @@ async function refreshRegistryEntry(book, entries, stepId) {
     const records = collectRecords(entries);
     const entry = await ensureEntryIn(book, entries, REGISTRY_KEY);
     const sources = stepId === 'Step3' ? records.filter((r) => ['Step1', 'StepL', 'Step2'].includes(r.stepId)).map((r) => `${r.stepId}_${r.num}:\n${String(findEntryIn(entries, r.key)?.content || '')}`).join('\n\n') : '';
-    const sourceText = sources ? '\n\n【整合来源正文】\n' + sources.slice(0, 24000) + (sources.length > 24000 ? '\n【来源过长已截断，缺失部分需按编号读取，不得猜测】' : '') : '';
+    const sourceText = sources ? '\n\n【Nội dung nguồn để hợp nhất】\n' + sources.slice(0, 24000) + (sources.length > 24000 ? '\n【Nguồn quá dài nên đã cắt; phần thiếu phải đọc theo số hiệu, không được đoán】' : '') : '';
     Object.assign(entry, {
         content: buildRegistryContent(stepId, records) + sourceText,
-        comment: 'RUBY写卡·编号知识（自动维护）',
+        comment: 'RUBY viết thẻ · Bảng số hiệu (tự duy trì)',
         position: POS_AT_DEPTH, depth: 1, order: REGISTRY_ORDER,
         role: ROLE_SYSTEM, constant: true, disable: false,
     });
@@ -439,7 +432,7 @@ async function writeRecord(record, stepId, guard = sessionGuard()) {
     guard();
     const entries = data.entries;
     const step = getStep(stepId);
-    const label = extractRecordLabel(record.yaml) || '未命名';
+    const label = extractRecordLabel(record.yaml) || 'Chưa đặt tên';
     const names = extractRecordNames(record.yaml);
     const defaults = recordDefaults(stepId);
 
@@ -458,7 +451,7 @@ async function writeRecord(record, stepId, guard = sessionGuard()) {
                 const storedNames = Array.isArray(e?.key) ? e.key.slice(1) : [];
                 if (names.some((n) => storedNames.some((s) => namesSimilar(s, n)))) {
                     target = e;
-                    log(`[cardwriter] record update: matched ${r.key} by name similarity (编号 ${record.num || '(空)'} 未命中)`);
+                    log(`[cardwriter] record update: matched ${r.key} by name similarity (số hiệu ${record.num || '(trống)'} không khớp)`);
                     break;
                 }
             }
@@ -475,7 +468,7 @@ async function writeRecord(record, stepId, guard = sessionGuard()) {
         if (exists) {
             target = exists;
             action = 'update';
-            log(`[cardwriter] record new: 编号 ${num} 已存在，按更新处理`);
+            log(`[cardwriter] record new: số hiệu ${num} đã tồn tại, xử lý như cập nhật`);
         } else {
             target = await ensureEntryIn(book, entries, recordKey(stepId, num));
         }
@@ -485,7 +478,7 @@ async function writeRecord(record, stepId, guard = sessionGuard()) {
     if (!record.num) record.num = primary.slice(RECORD_PREFIX.length + stepId.length + 1);
     const oldExtras = Array.isArray(target.key) ? target.key.slice(1) : [];
     target.key = [...new Set([primary, ...oldExtras, ...names])];
-    target.comment = `RUBY写卡记录·${stepId}·${primary.slice(RECORD_PREFIX.length + stepId.length + 1)}·${label}`;
+    target.comment = `RUBY bản ghi viết thẻ · ${stepId} · ${primary.slice(RECORD_PREFIX.length + stepId.length + 1)} · ${label}`;
     target.content = record.yaml;
     target.position = defaults.position;
     target.order = defaults.order;
@@ -580,7 +573,7 @@ async function setStepEntries(book, stepId) {
             const entry = await ensureEntryIn(book, entries, key);
             Object.assign(entry, {
                 content: step.instruction,
-                comment: `RUBY写卡·${step.id} ${step.name}`,
+                comment: `RUBY viết thẻ · ${step.id} ${step.name}`,
                 position: POS_AT_DEPTH, depth: 1, order: 600,
                 role: ROLE_SYSTEM, constant: true, disable: false,
             });
@@ -589,7 +582,7 @@ async function setStepEntries(book, stepId) {
                 const gEntry = await ensureEntryIn(book, entries, `${key}_说明`);
                 Object.assign(gEntry, {
                     content: step.guide,
-                    comment: `RUBY写卡·${step.id} 说明（气泡同步）`,
+                    comment: `RUBY viết thẻ · ${step.id} Hướng dẫn (đồng bộ với bong bóng)`,
                     position: POS_AT_DEPTH, depth: 1, order: GUIDE_ORDER,
                     role: ROLE_SYSTEM, constant: true, disable: false,
                 });
@@ -632,24 +625,24 @@ async function setStepEntries(book, stepId) {
 function buildRoadmapContent(stepId) {
     const mainSteps = CARDWRITER_DATA.steps.filter((s) => !s.tool);
     const overview = CARDWRITER_DATA.steps.find((s) => s.id === 'Overview');
-    const lines = ['【RUBY写卡·流程路线图】（本条目由RUBY自动维护，禁止在回复中复述整个路线图）', '完整写卡流程：'];
+    const lines = ['【RUBY viết thẻ · Lộ trình】 (mục này do RUBY tự duy trì, cấm nhắc lại toàn bộ lộ trình trong câu trả lời)', 'Quy trình viết thẻ đầy đủ:'];
     mainSteps.forEach((s, i) => {
         lines.push(`${i + 1}. ${s.id} ${s.name}——${s.brief}`);
     });
-    lines.push(`终. ${overview.id} ${overview.name}——${overview.brief}（创作者手动进入）`, '');
+    lines.push(`Cuối. ${overview.id} ${overview.name} — ${overview.brief} (người viết tự vào)`, '');
     const cur = getStep(stepId);
     if (!cur) {
-        lines.push('当前：无活跃步骤。');
+        lines.push('Hiện tại: không có bước nào đang chạy.');
     } else {
         const idx = mainSteps.findIndex((s) => s.id === stepId);
         const total = mainSteps.length;
         if (cur.id === 'Overview') {
-            lines.push(`当前：合成阶段（${overview.name}）。${overview.brief}。`);
+            lines.push(`Hiện tại: giai đoạn hợp thành (${overview.name}). ${overview.brief}.`);
         } else if (idx >= 0) {
-            lines.push(`当前：第${idx + 1}/${total}步——${cur.id} ${cur.name}，${cur.brief}。`);
-            lines.push('每个步骤都可以反复工作：产出按记录入库，RUBY不自动顺延。创作者说切换时输出 <ruby切换/>；明确跨步时使用真实目标，例如 <ruby切换 步骤="Step3"/>。StepX是自检工具，不是占位符；只有两个Scan步骤必须手动进入。');
+            lines.push(`Hiện tại: bước ${idx + 1}/${total} — ${cur.id} ${cur.name}, ${cur.brief}.`);
+            lines.push('Mỗi bước đều có thể làm đi làm lại: sản phẩm nhập kho theo bản ghi, RUBY không tự chuyển bước. Khi người viết bảo chuyển thì xuất <ruby切换/>; khi nhảy bước rõ ràng thì dùng mục tiêu thật, ví dụ <ruby切换 步骤="Step3"/>. StepX là công cụ tự kiểm, không phải chỗ giữ chỗ; chỉ có hai bước Scan phải vào bằng tay.');
         } else {
-            lines.push(`当前：${cur.id} ${cur.name}——${cur.brief}（${cur.special ? '特殊步骤，仅手动进入；重新点击步骤卡可刷新清点' : '工具步骤，不在主流程序列中'}）。`);
+            lines.push(`Hiện tại: ${cur.id} ${cur.name} — ${cur.brief} (${cur.special ? 'bước đặc biệt, chỉ vào bằng tay; bấm lại thẻ bước để kiểm kê lại' : 'bước công cụ, không nằm trong quy trình chính'}).`);
         }
     }
     return lines.join('\n');
@@ -659,7 +652,7 @@ async function refreshRoadmapEntry(book, entries, stepId) {
     const entry = await ensureEntryIn(book, entries, ROADMAP_KEY);
     Object.assign(entry, {
         content: buildRoadmapContent(stepId),
-        comment: 'RUBY写卡·流程路线图（自动维护）',
+        comment: 'RUBY viết thẻ · Lộ trình (tự duy trì)',
         position: POS_AT_DEPTH, depth: 1, order: 450,
         role: ROLE_SYSTEM, constant: true, disable: false,
     });
@@ -672,7 +665,7 @@ const ROLE_NAMES = ['system', 'user', 'assistant'];
 
 function posLabelOf(entry) {
     const pos = entry?.position;
-    const name = pos === 4 ? `@D${entry.depth ?? 4}` : (POS_LABELS[pos] ?? `位置${pos ?? '?'}`);
+    const name = pos === 4 ? `@D${entry.depth ?? 4}` : (POS_LABELS[pos] ?? `vị trí ${pos ?? '?'}`);
     if (pos === 4 && typeof entry?.role === 'number' && entry.role > 0) {
         return `${name}·${ROLE_NAMES[entry.role] || entry.role}`;
     }
@@ -689,8 +682,8 @@ function isRubyProcessEntry(primary) {
 function buildInventoryContent(scope, bookName, entries) {
     const scopeName = scope === 'char' ? '主世界书' : '聊天世界书';
     const lines = [
-        '【RUBY写卡·世界书现状】（本条目由RUBY代码自动维护，禁止在回复中整段复述）',
-        `清点范围：《${bookName}》（${scopeName}）· 共 ${Object.keys(entries).length} 条`,
+        '【RUBY viết thẻ · Hiện trạng worldbook】 (mục này do code RUBY tự duy trì, cấm nhắc lại nguyên khối trong câu trả lời)',
+        `Phạm vi kiểm kê: 《${bookName}》 (${scopeName}) · tổng ${Object.keys(entries).length} mục`,
         '',
     ];
     const sorted = Object.entries(entries)
@@ -704,16 +697,16 @@ function buildInventoryContent(scope, bookName, entries) {
         const content = String(e?.content || '');
         const preview = content.replace(/\s+/g, ' ').trim().slice(0, 60);
         const light = e?.disable ? '关闭' : (e?.constant ? '蓝灯' : (e?.vectorized ? '向量灯' : '绿灯'));
-        const prob = e?.useProbability && typeof e?.probability === 'number' && e.probability < 100 ? ` · 概率${e.probability}%` : '';
-        const sel = sec.length ? ` · 副词${e?.selective ? ['AND ANY', 'NOT ALL', 'NOT ANY', 'AND ALL'][e.selectiveLogic ?? 0] || '未知逻辑' : '未生效'}` : '';
-        lines.push(`uid=${uid} · ${comment || primary || '（未命名）'}${isRubyProcessEntry(primary) ? ' ·（RUBY流程条目，合成清单禁止引用）' : ''}`);
-        lines.push(`  关键词[${keys.join('、')}]${sec.length ? ` · 副关键词[${sec.join('、')}]` : ''} · ${posLabelOf(e)} · 顺序${e?.order ?? '?'} · ${light}${sel}${prob}${content.length ? ` · 内容${content.length}字` : ' · 无内容'}`);
-        if (preview) lines.push(`  预览：${preview}…`);
+        const prob = e?.useProbability && typeof e?.probability === 'number' && e.probability < 100 ? ` · xác suất ${e.probability}%` : '';
+        const sel = sec.length ? ` · từ phụ ${e?.selective ? ['AND ANY', 'NOT ALL', 'NOT ANY', 'AND ALL'][e.selectiveLogic ?? 0] || 'logic chưa rõ' : 'chưa có hiệu lực'}` : '';
+        lines.push(`uid=${uid} · ${comment || primary || '(chưa đặt tên)'}${isRubyProcessEntry(primary) ? ' · (mục quy trình của RUBY, danh sách hợp thành cấm tham chiếu)' : ''}`);
+        lines.push(`  từ khoá [${keys.join(', ')}]${sec.length ? ` · từ khoá phụ [${sec.join(', ')}]` : ''} · ${posLabelOf(e)} · thứ tự ${e?.order ?? '?'} · ${light}${sel}${prob}${content.length ? ` · nội dung ${content.length} ký tự` : ' · không có nội dung'}`);
+        if (preview) lines.push(`  xem trước: ${preview}…`);
     }
     lines.push('');
-    lines.push('灯位仅为配置状态，不代表本次提示词一定激活。合成清单条目必须是对象：{"书":"主世界书","uid":5} 或 {"记录":"主世界书:N"}/{"记录":"聊天世界书:N"}；省略字段沿用来源。');
+    lines.push('灯位 (chế độ đèn) chỉ là trạng thái cấu hình, không có nghĩa prompt lần này chắc chắn được kích hoạt. Mục trong danh sách hợp thành phải là đối tượng: {"书":"主世界书","uid":5} hoặc {"记录":"主世界书:N"}/{"记录":"聊天世界书:N"}; trường bỏ trống thì theo nguồn. Giữ nguyên văn các khoá và giá trị tiếng Trung này.');
     const content = lines.join('\n');
-    return content.length > 24000 ? content.slice(0, 24000) + '\n【清点过长，已截断；缺失条目请按实际书名和uid定向查询，不得猜测】' : content;
+    return content.length > 24000 ? content.slice(0, 24000) + '\n【Bản kiểm kê quá dài nên đã cắt; mục còn thiếu hãy tra theo tên sách và uid thật, không được đoán】' : content;
 }
 
 /**
@@ -728,24 +721,24 @@ async function refreshInventoryEntry(book, entries, scope) {
     if (scope === 'char') {
         try { scanName = String(await st('/getcharbook')).trim(); } catch { /* 无主世界书 */ }
         if (!scanName) {
-            error = '当前角色卡未绑定主世界书（或不可读）——没有可清点的既有条目；如创作者有设定文件，请走常规步骤存记录。';
+            error = 'Thẻ nhân vật hiện tại chưa gắn worldbook chính (hoặc không đọc được) — không có mục sẵn để kiểm kê. Nếu người viết có tệp thiết lập, hãy đi theo các bước thường để lưu bản ghi.';
         } else {
             try {
                 const d = await loadBookData(scanName);
                 scanEntries = d.entries;
             } catch (e) {
-                error = `主世界书读取失败：${e.message}`;
+                error = `Đọc worldbook chính thất bại: ${e.message}`;
             }
         }
     } else {
         scanName = book;
         scanEntries = entries;
     }
-    const content = error || buildInventoryContent(scope, scanName || '（无）', scanEntries || {});
+    const content = error || buildInventoryContent(scope, scanName || '(không có)', scanEntries || {});
     const entry = await ensureEntryIn(book, entries, INVENTORY_KEY);
     Object.assign(entry, {
         content,
-        comment: `RUBY写卡·世界书现状（${scope === 'char' ? '主世界书' : '聊天世界书'}清点，自动维护）`,
+        comment: `RUBY viết thẻ · Hiện trạng worldbook (kiểm kê ${scope === 'char' ? '主世界书' : '聊天世界书'}, tự duy trì)`,
         position: POS_AT_DEPTH, depth: 1, order: 470,
         role: ROLE_SYSTEM, constant: true, disable: false,
     });
@@ -764,21 +757,21 @@ async function applyStepSwitch(stepId) {
     guard();
     state.stepId = stepId;
     state.lastStepId = stepId;
-    state.lastAction = `切换标记 → ${stepId} ${getStep(stepId)?.name || ''}`;
+    state.lastAction = `Thẻ chuyển bước → ${stepId} ${getStep(stepId)?.name || ''}`;
     await writeProgress({ stepId, stepName: getStep(stepId)?.name || '' });
-    notify('info', `RUBY写卡：已自动切换到 ${stepId} ${getStep(stepId)?.name || ''}`);
+    notify('info', `RUBY viết thẻ: đã tự chuyển tới ${stepId} ${getStep(stepId)?.name || ''}`);
 }
 
 export async function switchStep(stepId, { manual = false } = {}) {
     if (state.busy) return false;
     if (!state.active) {
-        state.lastError = '写卡会话未激活';
+        state.lastError = 'Phiên viết thẻ chưa bật';
         emitState();
         return false;
     }
     const step = getStep(stepId);
     if (stepId && !step) {
-        state.lastError = `未知步骤: ${stepId}`;
+        state.lastError = `Bước không xác định: ${stepId}`;
         emitState();
         return false;
     }
@@ -791,10 +784,10 @@ export async function switchStep(stepId, { manual = false } = {}) {
         guard();
         state.stepId = stepId;
         state.lastStepId = stepId;
-        state.lastAction = `${manual ? '手动' : '自动'}切换 → ${stepId || '结束'}`;
+        state.lastAction = `Chuyển ${manual ? 'Tay' : 'Tự động'} → ${stepId || 'kết thúc'}`;
         await writeProgress({ stepId, stepName: step?.name || '' });
         emitState();
-        notify('info', `RUBY写卡：已切换到 ${stepId ? `${stepId} ${step?.name}` : '空闲'}`);
+        notify('info', `RUBY viết thẻ: đã chuyển tới ${stepId ? `${stepId} ${step?.name}` : 'nghỉ'}`);
         return true;
     } catch (e) {
         if (!guard.isCurrent()) return false;
@@ -809,11 +802,11 @@ export async function switchStep(stepId, { manual = false } = {}) {
 }
 
 export async function startSession(stepId = 'StepW') {
-    if (isAgentMode()) { state.lastError = '请先切换到步骤写卡模式'; emitState(); return false; }
+    if (isAgentMode()) { state.lastError = 'Hãy chuyển sang chế độ viết thẻ theo bước trước'; emitState(); return false; }
     if (state.busy) return false;
-    if (!getStep(stepId)) { state.lastError = `未知步骤: ${stepId}`; emitState(); return false; }
+    if (!getStep(stepId)) { state.lastError = `Bước không xác định: ${stepId}`; emitState(); return false; }
     if (!ctx()?.chat) {
-        state.lastError = '请先打开一个聊天';
+        state.lastError = 'Hãy mở một cuộc trò chuyện trước';
         emitState();
         return false;
     }
@@ -835,13 +828,13 @@ export async function startSession(stepId = 'StepW') {
             // （历史里的合成清单由 scanAndPromptManifest 按 manifestPrompted 水位补扫）
             lastHandledMessage: Array.isArray(c?.chat) ? c.chat.length - 1 : -1,
             lastError: null,
-            lastAction: `会话开始 → ${stepId}`,
+            lastAction: `Bắt đầu phiên → ${stepId}`,
             draftCount: 0,
             startedAt: Date.now(),
         });
         await writeProgress({ stepId, stepName: getStep(stepId)?.name || '', book });
         emitState();
-        notify('success', `RUBY写卡会话已开始（${stepId} ${getStep(stepId)?.name || ''}），规则与路线图已注入`);
+        notify('success', `Đã bắt đầu phiên RUBY viết thẻ (${stepId} ${getStep(stepId)?.name || ''}), quy tắc và lộ trình đã được tiêm`);
         setTimeout(() => { scanAndPromptManifest().catch(() => { }); }, 0);
         return true;
     } catch (e) {
@@ -890,11 +883,11 @@ export async function endSession({ keepDrafts = true } = {}) {
             stepId: null,
             lastStepId: null,
             lastHandledMessage: -1,
-            lastAction: keepDrafts ? '会话结束（记录保留）' : '会话结束（条目清空）',
+            lastAction: keepDrafts ? 'Kết thúc phiên (giữ bản ghi)' : 'Kết thúc phiên (đã xoá các mục)',
         });
         clearProgress();
         emitState();
-        notify('info', keepDrafts ? 'RUBY写卡会话已结束，记录保留在聊天世界书' : 'RUBY写卡会话已结束，写卡条目已清空');
+        notify('info', keepDrafts ? 'Phiên RUBY viết thẻ đã kết thúc, bản ghi được giữ trong worldbook trò chuyện' : 'Phiên RUBY viết thẻ đã kết thúc, các mục viết thẻ đã được xoá');
         return true;
     } catch (e) {
         if (!guard.isCurrent()) return false;
@@ -914,42 +907,42 @@ const POS_MAP = { '角色前': 0, '角色后': 1, 'D0': 4 };
 const positionOf = (entry) => Number.isInteger(entry.位置) ? entry.位置 : (POS_MAP[entry.位置 || '角色前'] ?? 0);
 
 function sanitizeDownloadName(name) {
-    return String(name || '角色卡').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
+    return String(name || 'Thẻ nhân vật').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
 }
 
 function validateManifest(manifest) {
-    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || !Array.isArray(manifest.条目)) throw new Error('合成清单必须包含条目数组');
-    if (manifest.卡名 != null && typeof manifest.卡名 !== 'string') throw new Error('卡名必须是字符串');
-    if (manifest.分析任务 != null && !Array.isArray(manifest.分析任务)) throw new Error('分析任务必须是数组');
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || !Array.isArray(manifest.条目)) throw new Error('Danh sách hợp thành phải có mảng "条目" (mục)');
+    if (manifest.卡名 != null && typeof manifest.卡名 !== 'string') throw new Error('"卡名" (tên thẻ) phải là chuỗi');
+    if (manifest.分析任务 != null && !Array.isArray(manifest.分析任务)) throw new Error('"分析任务" (nhiệm vụ phân tích) phải là mảng');
     const stringList = (value, label) => {
-        if (value != null && (!Array.isArray(value) || value.some((s) => typeof s !== 'string'))) throw new Error(`${label}必须是字符串数组`);
+        if (value != null && (!Array.isArray(value) || value.some((s) => typeof s !== 'string'))) throw new Error(`${label} phải là mảng chuỗi`);
     };
     for (const entry of manifest.条目) {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('条目数组每项必须是对象，请使用 {书, uid} 或 {记录:"书名:uid"}');
-        if (entry.条目名 != null && typeof entry.条目名 !== 'string') throw new Error('条目名必须是字符串');
-        if (entry.启用 != null && typeof entry.启用 !== 'boolean') throw new Error('启用必须是布尔值');
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Mỗi phần tử của mảng "条目" phải là đối tượng, hãy dùng {书, uid} hoặc {记录:"tên sách:uid"}');
+        if (entry.条目名 != null && typeof entry.条目名 !== 'string') throw new Error('"条目名" (tên mục) phải là chuỗi');
+        if (entry.启用 != null && typeof entry.启用 !== 'boolean') throw new Error('"启用" (bật) phải là giá trị boolean');
         stringList(entry.关键词, '关键词'); stringList(entry.副关键词, '副关键词');
-        if (entry.位置 != null && !Object.hasOwn(POS_MAP, entry.位置) && !(Number.isInteger(entry.位置) && entry.位置 >= 0 && entry.位置 <= 8)) throw new Error(`不支持的条目位置：${entry.位置}`);
-        if (entry.灯位 != null && !['蓝灯', '绿灯', '关闭'].includes(entry.灯位)) throw new Error(`不支持的灯位：${entry.灯位}`);
-        for (const key of ['顺序', '深度']) if (entry[key] != null && (!Number.isInteger(entry[key]) || entry[key] < 0)) throw new Error(`${key}必须是非负整数`);
+        if (entry.位置 != null && !Object.hasOwn(POS_MAP, entry.位置) && !(Number.isInteger(entry.位置) && entry.位置 >= 0 && entry.位置 <= 8)) throw new Error(`Vị trí mục không được hỗ trợ: ${entry.位置}`);
+        if (entry.灯位 != null && !['蓝灯', '绿灯', '关闭'].includes(entry.灯位)) throw new Error(`Chế độ đèn không được hỗ trợ: ${entry.灯位}`);
+        for (const key of ['顺序', '深度']) if (entry[key] != null && (!Number.isInteger(entry[key]) || entry[key] < 0)) throw new Error(`${key} phải là số nguyên không âm`);
     }
     for (const task of manifest.分析任务 || []) {
-        if (!task || typeof task !== 'object' || typeof task.任务名 !== 'string' || !task.任务名.trim() || typeof task.提示词条目名 !== 'string' || !task.提示词条目名.trim()) throw new Error('分析任务必须填写字符串任务名与提示词条目名');
-        if (task.输出条目名 != null && typeof task.输出条目名 !== 'string') throw new Error('输出条目名必须是字符串');
+        if (!task || typeof task !== 'object' || typeof task.任务名 !== 'string' || !task.任务名.trim() || typeof task.提示词条目名 !== 'string' || !task.提示词条目名.trim()) throw new Error('Nhiệm vụ phân tích phải có "任务名" (tên nhiệm vụ) và "提示词条目名" (tên mục prompt) dạng chuỗi');
+        if (task.输出条目名 != null && typeof task.输出条目名 !== 'string') throw new Error('"输出条目名" (tên mục đầu ra) phải là chuỗi');
         stringList(task.参考条目, '参考条目'); stringList(task.捕捉关键词, '捕捉关键词');
-        if (task.周期位置 != null && (!Number.isInteger(task.周期位置) || task.周期位置 < 1)) throw new Error('周期位置必须是正整数');
+        if (task.周期位置 != null && (!Number.isInteger(task.周期位置) || task.周期位置 < 1)) throw new Error('"周期位置" (vị trí chu kỳ) phải là số nguyên dương');
     }
-    if (!manifest.条目.length && !manifest.分析任务?.length) throw new Error('合成清单没有条目或分析任务');
+    if (!manifest.条目.length && !manifest.分析任务?.length) throw new Error('Danh sách hợp thành không có mục hay nhiệm vụ phân tích nào');
 }
 
 function manifestSummary(manifest) {
     const entries = manifest.条目 || [];
     const tasks = manifest.分析任务 || [];
-    const nameOf = (e) => e.条目名 || (e.uid != null ? `${e.书 || '书'}:${e.uid}` : (e.记录 || '未命名'));
+    const nameOf = (e) => e.条目名 || (e.uid != null ? `${e.书 || '书'}:${e.uid}` : (e.记录 || 'Chưa đặt tên'));
     return [
-        `卡名：${manifest.卡名 || '（未命名）'}`,
-        `条目 ${entries.length} 条：${entries.map((e) => `${nameOf(e)}[${(e.关键词 || []).join('/')}]·${e.位置 || '角色前'}${e.顺序 != null ? '#' + e.顺序 : ''}·${e.灯位 || '蓝灯'}`).join('；') || '（无）'}`,
-        `分析任务 ${tasks.length} 个：${tasks.map((t) => `${t.任务名}（捕捉:${(t.捕捉关键词 || []).join('/')}）`).join('；') || '（无）'}`,
+        `Tên thẻ: ${manifest.卡名 || '(chưa đặt tên)'}`,
+        `Mục: ${entries.length} (${entries.map((e) => `${nameOf(e)}[${(e.关键词 || []).join('/')}]·${e.位置 || '角色前'}${e.顺序 != null ? '#' + e.顺序 : ''}·${e.灯位 || '蓝灯'}`).join('; ') || '(không có)'})`,
+        `Nhiệm vụ phân tích: ${tasks.length} (${tasks.map((t) => `${t.任务名} (bắt từ khoá: ${(t.捕捉关键词 || []).join('/')})`).join('; ') || '(không có)'})`,
     ].join('\n');
 }
 
@@ -960,12 +953,12 @@ function showBuildConfirm(manifest) {
         overlay.id = 'ruby_cw_confirm';
         overlay.innerHTML = `
             <div class="cw-confirm-card">
-                <div class="cw-confirm-title">📦 卡已写好：${sanitizeDownloadName(manifest.卡名)}</div>
+                <div class="cw-confirm-title">📦 Thẻ đã viết xong: ${sanitizeDownloadName(manifest.卡名)}</div>
                 <div class="cw-confirm-body"><pre style="white-space:pre-wrap;font-size:12px;margin:0;">${String(manifestSummary(manifest)).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</pre></div>
-                <div class="cw-confirm-body">检测到合成清单——是否现在合成并下载？<br>确认后：聊天世界书整理为干净条目 · RubyAnalyzer 方案写入 · 下载 v3 角色卡 JSON。</div>
+                <div class="cw-confirm-body">Phát hiện danh sách hợp thành — hợp thành và tải xuống ngay bây giờ?<br>Sau khi xác nhận: worldbook trò chuyện được dọn thành các mục sạch · ghi phương án RubyAnalyzer · tải JSON thẻ nhân vật v3.</div>
                 <div class="cw-confirm-actions">
-                    <button class="cw-btn cw-btn-green" data-choice="build">📦 现在下载</button>
-                    <button class="cw-btn cw-btn-outline" data-choice="chat">💬 再改改</button>
+                    <button class="cw-btn cw-btn-green" data-choice="build">📦 Tải ngay</button>
+                    <button class="cw-btn cw-btn-outline" data-choice="chat">💬 Sửa thêm</button>
                 </div>
             </div>`;
         document.body.appendChild(overlay);
@@ -1052,11 +1045,11 @@ function buildRubyAnalyzer(manifest) {
         const refs = [...(t.参考条目 || []).map((r) => poolVarOf.get(r)).filter(Boolean), 'constraintLibrary'];
         return {
             id,
-            displayName: String(t.任务名 || `任务${id}`),
+            displayName: String(t.任务名 || `Nhiệm vụ ${id}`),
             triggerFloors: [],
             cyclePositions: [typeof t.周期位置 === 'number' ? t.周期位置 : (i + 1) * 2],
             promptKey: String(t.提示词条目名 || ''),
-            outputKey: String(t.输出条目名 || `${t.任务名}输出`),
+            outputKey: String(t.输出条目名 || `${t.任务名} - đầu ra`),
             extraKeys: String((t.捕捉关键词 || [])[0] || ''),
             outputVarName: `task_${id}_Output`,
             enableJailbreak: true,
@@ -1087,12 +1080,12 @@ function buildRubyAnalyzer(manifest) {
         customContentTags: null,
         presets: [{
             id: 'preset_generated_1',
-            name: '方案一',
+            name: 'Phương án 1',
             tasks,
             referencePool: pool,
             startupTask: {
                 enabled: false,
-                displayName: '开局分析',
+                displayName: 'Phân tích mở đầu',
                 triggerFloors: [1, 2],
                 cyclePositions: [1, 2],
                 promptKey: '',
@@ -1117,7 +1110,7 @@ function buildRubyAnalyzer(manifest) {
             },
             director: {
                 enabled: false,
-                displayName: '导演模式',
+                displayName: 'Chế độ đạo diễn',
                 cycleLength: 2,
                 aggressive: true,
                 minSpacing: 0,
@@ -1155,11 +1148,11 @@ function showComposeResult(fileName, text, stats) {
         const safe = sanitizeDownloadName(fileName).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         overlay.innerHTML = `
             <div class="cw-confirm-card">
-                <div class="cw-confirm-title">✅ 角色卡已合成：${safe}</div>
-                <div class="cw-confirm-body">合成完成：条目 ${stats.entryCount} 条 · 分析任务 ${stats.taskCount} 个。<br>聊天世界书已同步整理为干净条目（合成设计行为）。<br>JSON 应已自动开始下载——若浏览器没有反应（移动端常见），点下面按钮手动保存。</div>
+                <div class="cw-confirm-title">✅ Đã hợp thành thẻ nhân vật: ${safe}</div>
+                <div class="cw-confirm-body">Hợp thành xong: ${stats.entryCount} mục · ${stats.taskCount} nhiệm vụ phân tích.<br>Worldbook trò chuyện đã được dọn thành các mục sạch (đúng thiết kế của bước hợp thành).<br>Tệp JSON lẽ ra đã tự tải xuống — nếu trình duyệt không phản ứng (hay gặp trên điện thoại), hãy bấm nút bên dưới để lưu tay.</div>
                 <div class="cw-confirm-actions">
-                    <a class="cw-btn cw-btn-green" href="${url}" download="${safe}.json" style="text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center;">💾 保存 ${safe}.json</a>
-                    <button class="cw-btn cw-btn-outline" data-choice="close">关闭</button>
+                    <a class="cw-btn cw-btn-green" href="${url}" download="${safe}.json" style="text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center;">💾 Lưu ${safe}.json</a>
+                    <button class="cw-btn cw-btn-outline" data-choice="close">Đóng</button>
                 </div>
             </div>`;
         document.body.appendChild(overlay);
@@ -1251,19 +1244,19 @@ async function buildCharacterCardFromManifest(manifest, guard = sessionGuard()) 
     const resolveInto = async (holder, refField, required = false) => {
         const ref = refField ? holder[refField] : (holder.uid != null ? { 书: holder.书, uid: holder.uid } : holder.记录);
         if (ref == null || ref === '') {
-            if (required) missing.push(`${refField || '条目'}未指定来源`);
+            if (required) missing.push(`${refField || '条目'} chưa chỉ định nguồn`);
             return !required;
         }
         const r = await resolveRef(ref);
         guard();
         if (!r) { missing.push(refDisplay(ref)); return false; }
-        if (r.notFoundBook) { missing.push(`${r.notFoundBook.scope}:${r.notFoundBook.uid}（世界书《${r.notFoundBook.scope}》不存在或为空）`); return false; }
-        if (r.notFoundUid) { missing.push(`${r.notFoundUid.scope}:${r.notFoundUid.uid}（该书没有这个 uid）`); return false; }
+        if (r.notFoundBook) { missing.push(`${r.notFoundBook.scope}:${r.notFoundBook.uid} (worldbook 《${r.notFoundBook.scope}》 không tồn tại hoặc rỗng)`); return false; }
+        if (r.notFoundUid) { missing.push(`${r.notFoundUid.scope}:${r.notFoundUid.uid} (sách này không có uid đó)`); return false; }
         // 聊天书引用命中 RUBY 流程条目（规则/人设/路线图等）→ 拒绝，防止绑错书时静默合成垃圾卡
         if (r.bookRef?.scope === '聊天世界书') {
             const primary = String(Array.isArray(r.source?.key) ? r.source.key[0] : '');
             if (isRubyProcessEntry(primary)) {
-                missing.push(`聊天世界书:${r.bookRef.uid}（RUBY流程条目，禁止引用）`);
+                missing.push(`聊天世界书:${r.bookRef.uid} (mục quy trình của RUBY, cấm tham chiếu)`);
                 return false;
             }
         }
@@ -1288,7 +1281,7 @@ async function buildCharacterCardFromManifest(manifest, guard = sessionGuard()) 
         const chatCount = Object.keys(data.entries).length;
         const charData = await getBookData('主世界书');
         const charCount = charData ? Object.keys(charData.entries).length : 0;
-        throw new Error(`清单引用了无效或不存在的条目：${[...new Set(missing)].join('、')}。当前聊天世界书《${book}》共 ${chatCount} 条${charBookName ? `，主世界书《${charBookName}》共 ${charCount} 条` : '，主世界书未绑定'}——uid 引用支持 "主世界书:N" / "聊天世界书:N" / "任意书名:N"（全局导入的书无需绑定），实际 uid 可用 /ruby read all=true json=true book=书名 查询`);
+        throw new Error(`Danh sách tham chiếu mục không hợp lệ hoặc không tồn tại: ${[...new Set(missing)].join(', ')}. Worldbook trò chuyện hiện tại 《${book}》 có ${chatCount} mục${charBookName ? `, worldbook chính 《${charBookName}》 có ${charCount} mục` : ', chưa gắn worldbook chính'} — tham chiếu uid hỗ trợ "主世界书:N" / "聊天世界书:N" / "tên sách bất kỳ:N" (sách nhập toàn cục không cần gắn). Tra uid thật bằng /ruby read all=true json=true book=tên_sách`);
     }
 
     // 既有条目默认值：清单省略的字段沿用来源条目现状（位置/顺序/深度/灯位/关键词等）
@@ -1298,7 +1291,7 @@ async function buildCharacterCardFromManifest(manifest, guard = sessionGuard()) 
         if (!src) continue;
         const hasLight = mEntry.灯位 != null;
         mEntry._hasExplicitSec = Array.isArray(mEntry.副关键词) && mEntry.副关键词.length > 0;
-        if (mEntry.条目名 == null) mEntry.条目名 = String(src.comment || '').trim() || keysOf(src)[0] || '未命名条目';
+        if (mEntry.条目名 == null) mEntry.条目名 = String(src.comment || '').trim() || keysOf(src)[0] || 'Mục chưa đặt tên';
         if (!Array.isArray(mEntry.关键词) || mEntry.关键词.length === 0) mEntry.关键词 = keysOf(src);
         if (!Array.isArray(mEntry.副关键词)) mEntry.副关键词 = (Array.isArray(src.keysecondary) ? src.keysecondary.map(String).filter(Boolean) : []);
         if (mEntry.位置 == null) mEntry.位置 = POS_LABELS[src.position] ?? src.position ?? 0;
@@ -1333,12 +1326,12 @@ async function buildCharacterCardFromManifest(manifest, guard = sessionGuard()) 
     }
 
     for (const task of manifest.分析任务 || []) for (const reference of task.参考条目 || []) {
-        if (!entryNames.has(reference)) throw new Error(`分析任务「${task.任务名}」的参考条目未包含在卡中：${reference}`);
+        if (!entryNames.has(reference)) throw new Error(`Mục tham khảo của nhiệm vụ phân tích “${task.任务名}” không có trong thẻ: ${reference}`);
     }
 
     // ---- 构建卡 JSON（v3，与 build-card.js 同形） ----
     const cardEntries = (manifest.条目 || []).map((e, i) => buildCardEntry(i, e));
-    const cardName = String(manifest.卡名 || '角色卡');
+    const cardName = String(manifest.卡名 || 'Thẻ nhân vật');
     const extensions = {
         talkativeness: '0.5',
         fav: false,
@@ -1480,7 +1473,7 @@ async function promptManifestChoice(manifest, stepId, messageIndex) {
         const choice = await showBuildConfirm(manifest);
         guard();
         if (choice !== 'build') {
-            state.lastAction = `${stepId} 检测到合成清单 → 创作者选择再改改`;
+            state.lastAction = `${stepId} phát hiện danh sách hợp thành → người viết chọn sửa thêm`;
             return null;
         }
         const result = await buildCharacterCardFromManifest(manifest, guard);
@@ -1490,18 +1483,18 @@ async function promptManifestChoice(manifest, stepId, messageIndex) {
             stepId: null,
             lastStepId: null,
             lastHandledMessage: -1,
-            lastAction: `合成完成 → ${result.cardName}（条目 ${result.entryCount} · 任务 ${result.taskCount}）`,
+            lastAction: `Hợp thành xong → ${result.cardName} (${result.entryCount} mục · ${result.taskCount} nhiệm vụ)`,
         });
         clearProgress();
         // 保留清单水位：同聊天再次开始会话/重载时，这条已合成的清单不会被补扫重弹
         try { await writeProgress({ manifestPrompted: messageIndex }); } catch { /* ignore */ }
-        notify('success', `RUBY写卡：${result.cardName} 合成完成！角色卡 JSON 已开始下载，聊天世界书已整理为干净条目`, { timeOut: 8000 });
+        notify('success', `RUBY viết thẻ: ${result.cardName} đã hợp thành xong! JSON thẻ nhân vật đang được tải xuống, worldbook trò chuyện đã dọn thành các mục sạch`, { timeOut: 8000 });
         return result;
     } catch (e) {
         if (!guard.isCurrent()) return null;
         state.lastError = e.message;
         warn(`[cardwriter] build failed: ${e.message}`);
-        notify('error', `RUBY写卡：合成失败（第 ${messageIndex + 1} 楼的清单：${e.message}）`, { timeOut: 10000 });
+        notify('error', `RUBY viết thẻ: hợp thành thất bại (danh sách ở tầng ${messageIndex + 1}: ${e.message})`, { timeOut: 10000 });
         try { await writeProgress({ manifestPrompted: -1 }); } catch { /* 失败后同楼可重试 */ }
         return null;
     }
@@ -1527,12 +1520,12 @@ async function scanAndPromptManifest({ ignoreWatermark = false, includeUser = fa
 }
 
 export async function composeFromChat() {
-    if (!state.active) return '写卡会话未激活：请先开始写卡会话（/ruby cw action=start），或让 Ruby 重新输出 <ruby合成> 清单';
+    if (!state.active) return 'Phiên viết thẻ chưa bật: hãy bắt đầu phiên trước (/ruby cw action=start), hoặc bảo Ruby xuất lại danh sách <ruby合成> (danh sách)';
     // 手动合成接受任意楼层的清单：AI 楼层（Ruby 输出）与用户楼层（创作者手动粘贴测试）均可
     const res = await scanAndPromptManifest({ ignoreWatermark: true, includeUser: true });
-    if (!res) return '聊天中未找到可用的 <ruby合成> 清单（需含 ```json 围栏的完整合法 JSON——注意逗号/引号完整性）';
-    if (res === 'failed') return `合成失败：${state.lastError}`;
-    return res === 'built' ? `合成完成：${state.lastAction}` : '已弹出确认，创作者选择再改改';
+    if (!res) return 'Không tìm thấy danh sách <ruby合成> dùng được trong cuộc trò chuyện (cần JSON hợp lệ, đầy đủ trong khối ```json — chú ý dấu phẩy và dấu ngoặc kép)';
+    if (res === 'failed') return `Hợp thành thất bại: ${state.lastError}`;
+    return res === 'built' ? `Hợp thành xong: ${state.lastAction}` : 'Đã hiện hộp xác nhận, người viết chọn sửa thêm';
 }
 
 // ---------- 消息监听 ----------
@@ -1571,11 +1564,11 @@ async function handleGenerationEnded() {
             const stepId = receipt.stepId;
             const records = receipt.records;
             const attempts = text.match(/<ruby(?:新条目|更新条目)[^>]*>\s*(?:`{3,}|~{3,})/gi)?.length || 0;
-            if (attempts !== records.length) throw new Error('记录标记或YAML围栏不完整，请使用成对的ruby条目标签与yaml/yml围栏后重试');
+            if (attempts !== records.length) throw new Error('Thẻ bản ghi hoặc khối YAML không đầy đủ. Hãy dùng cặp thẻ mục ruby đóng mở đủ và khối yaml/yml rồi thử lại');
             const limit = stepId === 'Step7' ? 1 : 3;
-            if (records.length > limit) throw new Error(`${stepId} 每楼最多记录${limit}条，本楼有${records.length}条，请拆分后重试；尚未处理此楼`);
+            if (records.length > limit) throw new Error(`${stepId} chỉ ghi tối đa ${limit} bản ghi mỗi tầng, tầng này có ${records.length}; hãy tách ra rồi thử lại. Tầng này chưa được xử lý`);
             const parsedManifest = extractManifest(text);
-            if (!parsedManifest && /<ruby合成\s*>\s*(?:`{3,}|~{3,})/i.test(text)) throw new Error('合成清单JSON、围栏或ruby合成闭合标签不完整，请修正后重试');
+            if (!parsedManifest && /<ruby合成\s*>\s*(?:`{3,}|~{3,})/i.test(text)) throw new Error('JSON, khối bao hoặc thẻ đóng ruby合成 của danh sách hợp thành không đầy đủ, hãy sửa rồi thử lại');
             const manifest = index > manifestWatermark() ? parsedManifest : null;
             const switchMark = manifest ? null : extractSwitch(text);
             const results = [];
@@ -1586,12 +1579,12 @@ async function handleGenerationEnded() {
                 if (r) { receipt.completed.add(i); results.push(r); }
             }
             if (results.length) {
-                state.lastAction = `${stepId} 已入库${results.length}条记录`;
+                state.lastAction = `${stepId} đã nhập kho ${results.length} bản ghi`;
                 await writeProgress({ stepId, stepName: getStep(stepId)?.name || '' });
                 guard();
                 for (const r of results) window.dispatchEvent(new CustomEvent('ruby:cardwriter-draft', { detail: { stepId, key: r.key, action: r.action } }));
             } else if (!switchMark && !manifest) {
-                state.lastAction = `收到回复（${stepId} 无新记录标记，视为讨论）`;
+                state.lastAction = `Đã nhận phản hồi (${stepId} không có thẻ bản ghi mới, coi như thảo luận)`;
             }
             if (manifest) {
                 await promptManifestChoice(manifest, stepId, index);
@@ -1601,7 +1594,7 @@ async function handleGenerationEnded() {
             } else if (switchMark) {
                 const target = switchMark.target || nextStepOf(stepId);
                 if (getStep(target)?.manualOnly || !getStep(target)) {
-                    state.lastAction = `${stepId} 切换目标无效（特殊步骤只能手动进入）：${target || '主链已结束'}`;
+                    state.lastAction = `${stepId} mục tiêu chuyển không hợp lệ (bước đặc biệt chỉ vào bằng tay): ${target || 'quy trình chính đã kết thúc'}`;
                     notify('warning', state.lastAction);
                 } else {
                     await applyStepSwitch(target);
@@ -1615,7 +1608,7 @@ async function handleGenerationEnded() {
         if (guard.isCurrent()) {
             state.lastError = e.message;
             warn(`[cardwriter] handleGenerationEnded failed: ${e.message}`);
-            notify('error', `RUBY写卡：处理记录失败（${e.message}）`);
+            notify('error', `RUBY viết thẻ: xử lý bản ghi thất bại (${e.message})`);
         }
     } finally {
         state.busy = false;
@@ -1665,8 +1658,8 @@ export function initCardWriter() {
                 // 游标跳到当前聊天末尾：重载/切聊天不重放历史楼层（合成清单仍按水位补扫）
                 const cur = ctx();
                 state.lastHandledMessage = Array.isArray(cur?.chat) ? cur.chat.length - 1 : -1;
-                state.lastAction = `从聊天进度恢复（${progress.stepId}）`;
-                notify('info', `RUBY写卡：检测到本聊天的写卡进度（${progress.stepId}），已恢复`);
+                state.lastAction = `Khôi phục từ tiến độ trò chuyện (${progress.stepId})`;
+                notify('info', `RUBY viết thẻ: phát hiện tiến độ viết thẻ của cuộc trò chuyện này (${progress.stepId}), đã khôi phục`);
             }
             emitState();
             if (state.active) scanAndPromptManifest().catch(() => { });

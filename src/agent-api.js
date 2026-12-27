@@ -12,7 +12,7 @@ function normalizeAgentBaseUrl(raw) {
             return url.toString().replace(/\/$/, '');
         }
         if (/\/models\/[^/]+:(?:streamGenerateContent|generateContent)/i.test(path)) {
-            throw new Error('Agent自定义连接使用OpenAI兼容协议，不能填写Gemini原生generateContent地址；请选酒馆主API或网关的OpenAI兼容地址');
+            throw new Error('Kết nối tuỳ chỉnh của Agent dùng giao thức tương thích OpenAI, không điền được địa chỉ generateContent gốc của Gemini. Hãy chọn API chính của SillyTavern hoặc địa chỉ tương thích OpenAI của gateway');
         }
         return normalizeBaseUrl(raw);
     }
@@ -20,7 +20,7 @@ function normalizeAgentBaseUrl(raw) {
     if (!path || path === '/') path = '/v1beta/openai';
     else if (path === '/v1beta' || path === '/v1') path += '/openai';
     else if (/^\/v1beta\/openai(?:\/v1)?$/i.test(path)) path = '/v1beta/openai';
-    else throw new Error('Google Gemini OpenAI-compatible API 地址应以 /v1beta/openai 结尾');
+    else throw new Error('Địa chỉ API tương thích OpenAI của Google Gemini phải kết thúc bằng /v1beta/openai');
     url.pathname = path;
     url.search = '';
     url.hash = '';
@@ -35,10 +35,10 @@ export async function buildAgentPayload(settings, messages, definitions, { getCo
     let payload;
     let modelName = '';
     if (viaMain) {
-        if (c?.mainApi !== 'openai') throw new Error('Agent 需要支持工具调用的聊天补全连接；请使用酒馆 Chat Completion 或配置 Agent 专用 API');
+        if (c?.mainApi !== 'openai') throw new Error('Agent cần kết nối chat completion có hỗ trợ gọi công cụ. Hãy dùng Chat Completion của SillyTavern hoặc cấu hình API riêng cho Agent');
         const main = await loadMain();
         const model = main.getChatCompletionModel?.(main.oai_settings);
-        if (!model) throw new Error('酒馆当前聊天补全连接尚未选择模型');
+        if (!model) throw new Error('Kết nối chat completion hiện tại của SillyTavern chưa chọn mô hình');
         modelName = model;
         const result = await main.createGenerationParameters(main.oai_settings, model, 'quiet', structuredClone(messages));
         payload = { ...result.generate_data };
@@ -54,10 +54,10 @@ export async function buildAgentPayload(settings, messages, definitions, { getCo
         const url = ruby ? ruby.url : settings.url;
         const key = ruby ? ruby.key : settings.key;
         const model = ruby ? ruby.model : settings.model;
-        if (!url?.trim() || !model?.trim()) throw new Error('请填写 Agent API 地址与模型名称，或选择已配置的连接');
+        if (!url?.trim() || !model?.trim()) throw new Error('Hãy điền địa chỉ API và tên mô hình cho Agent, hoặc chọn một kết nối đã cấu hình');
         modelName = model;
         const parsed = new URL(url);
-        if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error('API地址必须是无内嵌凭据的HTTP(S)地址');
+        if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error('Địa chỉ API phải là HTTP(S) và không nhúng thông tin đăng nhập');
         const isDeepSeek = isDeepSeekUrl(url);
         const isOpenCodeGo = isOpenCodeGoUrl(url);
         if (isDeepSeek || isOpenCodeGo) {
@@ -89,11 +89,11 @@ export async function requestAgent({ settings, messages, definitions, signal, ge
     try {
         payload = await buildAgentPayload(settings, messages, definitions, { getContext, routerUnicodeInput, ...payloadDependencies });
     } catch (error) {
-        throw new Error(`Agent请求准备失败（来源：${settings.connection}，尚未发送到酒馆后端）：${error.message}`);
+        throw new Error(`Chuẩn bị yêu cầu Agent thất bại (nguồn: ${settings.connection}, chưa gửi tới máy chủ SillyTavern): ${error.message}`);
     }
-    if (signal?.aborted) throw Object.assign(new Error('Agent 已停止'), { name: 'AbortError' });
+    if (signal?.aborted) throw Object.assign(new Error('Agent đã dừng'), { name: 'AbortError' });
     let endpoint = '';
-    try { const parsed = new URL(payload.reverse_proxy || payload.custom_url); endpoint = parsed.origin + parsed.pathname; } catch { endpoint = '酒馆供应商默认端点'; }
+    try { const parsed = new URL(payload.reverse_proxy || payload.custom_url); endpoint = parsed.origin + parsed.pathname; } catch { endpoint = 'endpoint mặc định của nhà cung cấp trong SillyTavern'; }
     onConnection({ selection: settings.connection, source: payload.chat_completion_source, model: payload.model, endpoint });
     const c = getContext();
     const response = await fetch('/api/backends/chat-completions/generate', {
@@ -102,8 +102,8 @@ export async function requestAgent({ settings, messages, definitions, signal, ge
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || data?.error) {
-        const detail = typeof data?.error === 'string' ? data.error : data?.error?.message || data?.message || '请求失败';
-        const error = new Error(`酒馆请求返回 HTTP ${response.status}（来源：${payload.chat_completion_source}，模型：${payload.model}；上游是否收到需查酒馆日志）：${String(detail)}`);
+        const detail = typeof data?.error === 'string' ? data.error : data?.error?.message || data?.message || 'Yêu cầu thất bại';
+        const error = new Error(`SillyTavern trả về HTTP ${response.status} (nguồn: ${payload.chat_completion_source}, mô hình: ${payload.model}; muốn biết phía trên đã nhận hay chưa, hãy xem log SillyTavern): ${String(detail)}`);
         const retryAfter = response.headers.get('Retry-After');
         if (retryAfter) error.retryAfterMs = /^\d+(?:\.\d+)?$/.test(retryAfter) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now());
         throw error;

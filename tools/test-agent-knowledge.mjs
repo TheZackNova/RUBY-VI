@@ -10,12 +10,12 @@ assert.equal(new Set(ids).size, ids.length);
 for (const id of ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'f', 'n', 's', 'c']) {
     assert.ok(ids.includes(`check-${id}`));
 }
-assert.match(AGENT_SYSTEM_GUIDE, /Step1.*不是流水线 P1/);
-assert.match(AGENT_SYSTEM_GUIDE, /已授权世界书.*关闭条目/);
-assert.match(AGENT_SYSTEM_GUIDE, /你是Ruby.*洪晓彤.*粉色长发/);
-assert.match(AGENT_SYSTEM_GUIDE, /樱花粉色长发.*玫瑰金/);
-assert.match(AGENT_SYSTEM_GUIDE, /人格中的聊天习惯不限制工具执行/);
-assert.match(AGENT_SYSTEM_GUIDE, /正则安装写入角色卡后不会热重载Regex engine.*刷新整个SillyTavern页面/);
+assert.match(AGENT_SYSTEM_GUIDE, /Step1.*không phải P1 của quy trình/);
+assert.match(AGENT_SYSTEM_GUIDE, /mục đóng.*worldbook đã được cấp quyền/);
+assert.match(AGENT_SYSTEM_GUIDE, /Bạn là Ruby.*洪晓彤.*tóc dài màu hồng/);
+assert.match(AGENT_SYSTEM_GUIDE, /玫瑰金/);
+assert.match(AGENT_SYSTEM_GUIDE, /Thói quen trò chuyện của nhân cách không giới hạn việc chạy công cụ/);
+assert.match(AGENT_SYSTEM_GUIDE, /Regex cài vào thẻ nhân vật sẽ không tự nạp nóng vào Regex engine.*tải lại toàn bộ trang SillyTavern/);
 assert.match(readKnowledge('panel-host', { limit: Number.MAX_SAFE_INTEGER }).content, /不会热重载酒馆 Regex engine.*刷新整个 SillyTavern 页面/);
 assert.equal(readKnowledge('missing'), null);
 assert.equal(readKnowledge('__proto__'), null);

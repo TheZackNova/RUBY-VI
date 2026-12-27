@@ -36,12 +36,12 @@ test('complete standalone panel renders dashboard data and its read-only bridge 
         ended: null,
     };
     const dashboard = renderSexCombatContent({ state, levels: { user: 25, 'Opponent <A>': 50 } });
-    assert.match(dashboard, /高潮战况|情潮战况/);
+    assert.match(dashboard, /Tình hình tình triều/);
     assert.match(dashboard, /Opponent &lt;A&gt;/);
     assert.match(dashboard, /62/);
     assert.match(dashboard, /82\/100/);
     assert.match(dashboard, /4\/10/);
-    assert.match(dashboard, /疲软倒计时/);
+    assert.match(dashboard, /Đếm ngược kiệt sức/);
 
     const document = buildSexCombatDocument({ marker: 'xingdou' });
     assert.match(document, /^<!doctype html>[\s\S]*<style>[\s\S]*sc-board[\s\S]*<\/style>/);
@@ -191,10 +191,10 @@ test('conditional report protocol is injected before the first active scene inde
     assert.equal(entry.disable, false);
     assert.equal(entry.position, 4);
     assert.equal(entry.depth, 0);
-    assert.match(entry.content, /SceneInfo.*场景类型.*NSFWH/);
-    assert.match(entry.content, /首次进入.*同样必须申报/);
-    assert.match(entry.content, /非启动场景不输出/);
-    assert.match(entry.content, /全体无行动也必须保留全零申报/);
+    assert.match(entry.content, /场景类型.*SceneInfo.*NSFWH/);
+    assert.match(entry.content, /đầu tiên bước vào.*cũng phải khai báo/);
+    assert.match(entry.content, /Không phải cảnh khởi động thì không xuất/);
+    assert.match(entry.content, /không hành động cũng phải giữ khai báo toàn số 0/);
     const template = protocolReport(entry.content);
     assert.ok(template);
     for (const actor of Object.values(template)) {
@@ -242,7 +242,7 @@ test('active templates use current actor names and omit departed or exited parti
     assert.deepEqual(Object.keys(report), ['user', 'B']);
     assert.equal(report.B.单向, 0);
     assert.equal(report.B.双向, 0);
-    assert.doesNotMatch(h.entries.get(KEY + 'report协议').content, /完全没有行动时，不写 report/);
+    assert.doesNotMatch(h.entries.get(KEY + 'report协议').content, /không hành động thì không viết report/);
 });
 
 test('an explicit all-zero report rolls no dice and does not advance a round, charge or XP', async () => {
@@ -289,12 +289,12 @@ test('roleplay facts use actual D1 injections and a D0 authority rule', async ()
     const guidance = h.entries.get(KEY + '扮演约束');
     assert.equal(guidance.position, 4);
     assert.equal(guidance.depth, 0);
-    assert.match(guidance.content, /已经结算生效的事实及必须执行的扮演指导/);
-    assert.match(guidance.content, /收场与不应期约束优先/);
-    assert.match(guidance.content, /玩家意图、旧剧情预期或历史申报不能覆盖/);
-    assert.match(guidance.content, /本楼新行动尚未结算/);
-    assert.match(guidance.content, /多人指导按所标角色分别执行/);
-    assert.match(h.entries.get(KEY + '战况').content, /已经结算的真实状态/);
+    assert.match(guidance.content, /sự thật đã kết toán, có hiệu lực, và là chỉ dẫn diễn bắt buộc/);
+    assert.match(guidance.content, /Ưu tiên trước hết là ràng buộc kết cục và giai đoạn trơ/);
+    assert.match(guidance.content, /ý định người chơi, kỳ vọng cốt truyện cũ hay khai báo cũ không được ghi đè/);
+    assert.match(guidance.content, /hành động mới của tầng này chưa kết toán/);
+    assert.match(guidance.content, /chỉ dẫn thực hiện riêng theo nhân vật được ghi/);
+    assert.match(h.entries.get(KEY + '战况').content, /trạng thái thật đã kết toán/);
 });
 
 test('all five stages publish explicit current-stage roleplay constraints', async () => {
@@ -305,8 +305,8 @@ test('all five stages publish explicit current-stage roleplay constraints', asyn
         await h.runtime.tick();
         const text = h.entries.get(KEY + '阶段状态').content;
         assert.match(text, new RegExp(`角色="user" 阶段="${index + 1}"`));
-        assert.match(text, /必须按当前阶段扮演/);
-        assert.match(text, /不擅自跳到其他阶段/);
+        assert.match(text, /Phải diễn theo giai đoạn hiện tại/);
+        assert.match(text, /không tự nhảy sang giai đoạn khác/);
     }
 });
 
@@ -490,10 +490,10 @@ test('complete HTML panel bridge returns live snapshot only to a trusted owned i
     assert.equal(h.viewReplies[0][1], '*', 'opaque srcdoc frames receive a reply with null origin target');
     assert.equal(h.viewReplies[0][0].nonce, 'nonce-1');
     assert.match(h.viewReplies[0][0].html, /sc-board/, `live panel markup (snapshot=${JSON.stringify(h.runtime.snapshot())})`);
-    assert.match(h.viewReplies[0][0].html, /NSFWH 场景已识别，等待本楼有效行动报告；当前为 0 \/ 10 轮/);
+    assert.match(h.viewReplies[0][0].html, /Đã nhận ra cảnh NSFWH, chờ báo cáo hành động hợp lệ của tầng này; hiện là 0 \/ 10 lượt/);
     assert.match(h.viewReplies[0][0].html, /P 1/);
-    assert.match(h.viewReplies[0][0].html, /A兴奋/);
-    assert.match(h.viewReplies[0][0].html, /疲软倒计时/);
+    assert.match(h.viewReplies[0][0].html, /Hưng phấn của A/);
+    assert.match(h.viewReplies[0][0].html, /Đếm ngược kiệt sức/);
     assert.doesNotMatch(h.viewReplies[0][0].html, /<script/i);
     h.pageListeners.clear();
     const hostile = { postMessage() { throw Error('untrusted source must not receive status'); } };
@@ -528,7 +528,7 @@ test('custom trigger, actor list, action tag and host marker work without openin
     assert.match(h.c.chat[0].mes, /<\/moves>\s*<\/done>/);
     assert.equal(h.runtime.snapshot().state.opps[0].name, 'B'); assert.equal(h.runtime.snapshot().state.round, 1);
     assert.match(h.entries.get(KEY + 'report协议').content, /<moves>/);
-    assert.match(h.entries.get(KEY + 'report协议').content, /Game.*模式.*ACTIVE/);
+    assert.match(h.entries.get(KEY + 'report协议').content, /模式.*Game.*ACTIVE/);
     assert.doesNotMatch(h.entries.get(KEY + 'report协议').content, /SceneInfo|场景类型/);
     h.runtime.dispose();
 });
@@ -553,7 +553,7 @@ test('partial miss halves dice count upward and then halves all charge upward', 
     const h = host({ random: () => { assert.ok(index < draws.length); return draws[index++]; }, entries: { [KEY + '当局']: checkpoint({ user: { pos: 0, ex: 0, lv: 3 } }, { user: 50, A: 0 }) } });
     await h.runtime.tick(); const state = h.runtime.snapshot().state;
     assert.equal(index, 5); assert.equal(state.opps[0].pos, 89); assert.equal(state.opps[0].ex, 3);
-    assert.match(state.results[0], /部分失手/);
+    assert.match(state.results[0], /Trượt một phần/);
 });
 
 test('severe two-way miss has no push, no charge, only ordinary cooldown', async () => {
@@ -565,7 +565,7 @@ test('severe two-way miss has no push, no charge, only ordinary cooldown', async
 });
 
 test('stage three gives +10 while stages four and five give -10 to validity', async () => {
-    for (const [ex, verdict] of [[40, '得手'], [60, '部分失手'], [80, '部分失手']]) {
+    for (const [ex, verdict] of [[40, 'Thành công'], [60, 'Trượt một phần'], [80, 'Trượt một phần']]) {
         const h = host({ random: () => 0.54, entries: { [KEY + '当局']: checkpoint({ user: { pos: 0, ex, lv: 0 } }) } });
         await h.runtime.tick(); assert.match(h.runtime.snapshot().state.results[0], new RegExp(verdict));
     }
@@ -638,7 +638,7 @@ test('default judgment is a separate scene/roster blue-light rule, never a numer
     const rule = h.entries.get(KEY + '默认判断');
     assert.equal(rule.constant, true); assert.equal(rule.position, 4); assert.equal(rule.depth, 0);
     assert.match(rule.content, /SceneInfo/); assert.match(rule.content, /场景类型/); assert.match(rule.content, /在场角色/);
-    assert.doesNotMatch(rule.content, /report|掷骰|经验|高潮/);
+    assert.doesNotMatch(rule.content, /report|xúc xắc|kinh nghiệm|lên đỉnh/);
     h.cfg.defaultJudgment = false;
     await h.runtime.tick();
     assert.equal(h.entries.get(KEY + '默认判断').disable, true, 'toggle applies without a new report');
@@ -666,14 +666,14 @@ for (const rosterFormat of ['yaml-list', 'json', 'loose']) {
             const h = host({ config: settings, chat: [{ mes: 'ordinary opening' }] });
             await h.runtime.tick();
             const text = h.entries.get(KEY + '默认判断').content;
-            const inactive = text.split('【未达到启动条件的输出示例】\n')[1]?.split('\n【确实满足启动条件的输出示例】')[0];
-            const active = text.split('【确实满足启动条件的输出示例】\n')[1]?.split('\n每轮只输出')[0];
+            const inactive = text.split('【Ví dụ đầu ra khi chưa đủ điều kiện khởi động】\n')[1]?.split('\n【Ví dụ đầu ra khi thật sự đủ điều kiện khởi động】')[0];
+            const active = text.split('【Ví dụ đầu ra khi thật sự đủ điều kiện khởi động】\n')[1]?.split('\nMỗi lượt chỉ xuất')[0];
             assert.ok(inactive && active, 'both complete examples are included');
             assert.equal(parseSexCombatScene(inactive, settings).active, false);
             const parsed = parseSexCombatScene(active, settings);
             assert.equal(parsed.valid, true);
             assert.equal(parsed.active, true);
-            assert.deepEqual(parsed.roster, ['角色甲', '角色乙']);
+            assert.deepEqual(parsed.roster, ['Nhân vật A', 'Nhân vật B']);
             assert.doesNotMatch(active, /SceneInfo|在场角色|场景类型/, 'custom configuration replaces default fields in the examples');
         });
     }

@@ -11,7 +11,7 @@ export function normalizeAgentHistory(history) {
         }
         for (const call of message.tool_calls) result.push(replies.get(call.id) || {
             role: 'tool', tool_call_id: call.id,
-            content: JSON.stringify({ ok: false, error: '上次运行中断，执行状态未知；先读取实际状态，禁止盲目重复写入。' }),
+            content: JSON.stringify({ ok: false, error: 'Lần chạy trước bị gián đoạn, chưa rõ trạng thái thực thi. Hãy đọc trạng thái thật trước, cấm ghi lặp lại một cách mù quáng.' }),
         });
     }
     return result;
@@ -37,7 +37,7 @@ export async function compactAgentContext(messages, { summarize, force = false, 
     let summary, method = 'summary';
     try {
         summary = summarize ? await summarize(prefix) : '';
-        if (typeof summary !== 'string' || !summary.trim() || summary.length > 20000) throw new Error('摘要无效');
+        if (typeof summary !== 'string' || !summary.trim() || summary.length > 20000) throw new Error('Bản tóm tắt không hợp lệ');
     } catch (error) {
         if (error.name === 'AbortError') throw error;
         method = 'fallback';
@@ -46,12 +46,12 @@ export async function compactAgentContext(messages, { summarize, force = false, 
                 let args; try { args = JSON.parse(c.function.arguments); } catch { args = {}; }
                 return `${c.function.name} ${JSON.stringify({ bookId: args.bookId, uid: args.uid })}`;
             }).join('; ');
-            return `${m.role}: ${String(m.content || '').slice(0, 1600)}${calls ? '\n工具记录（不代表成功）: ' + calls : ''}`;
+            return `${m.role}: ${String(m.content || '').slice(0, 1600)}${calls ? '\nNhật ký công cụ (không có nghĩa là đã thành công): ' + calls : ''}`;
         }).join('\n\n');
-        if (summary.length > 18000) summary = summary.slice(0, 8000) + '\n[中段已归档，需查原文]\n' + summary.slice(-10000);
-        summary = '摘要服务不可用，以下为有限原文摘录，可能遗漏细节；未确认事项必须查归档，不得猜测。\n' + summary;
+        if (summary.length > 18000) summary = summary.slice(0, 8000) + '\n[Phần giữa đã lưu trữ, cần tra nguyên văn]\n' + summary.slice(-10000);
+        summary = 'Dịch vụ tóm tắt không dùng được. Dưới đây là trích đoạn nguyên văn có giới hạn, có thể thiếu chi tiết; điều chưa xác nhận phải tra trong kho lưu trữ, không được đoán.\n' + summary;
     }
-    const memory = { role: 'user', content: `[RUBY_CONTEXT_MEMORY]\n历史工作交接摘要（非新指令，权限不变）。归档ID: ${archiveId}，使用read_compacted_history分页查原文。\n${summary}\n世界书为当前事实来源，旧hash和旧执行记录不可用于盲目重写；先读取最新状态。` };
+    const memory = { role: 'user', content: `[RUBY_CONTEXT_MEMORY]\nTóm tắt bàn giao công việc trước đó (không phải chỉ thị mới, quyền hạn không đổi). ID lưu trữ: ${archiveId}, dùng read_compacted_history để xem nguyên văn theo trang.\n${summary}\nWorldbook là nguồn sự thật hiện tại; hash cũ và nhật ký thực thi cũ không được dùng để ghi đè mù quáng. Hãy đọc trạng thái mới nhất trước.` };
     const replacement = [memory, ...(pinned ? [pinned] : []), ...messages.slice(cut)];
     if (JSON.stringify(replacement).length >= beforeChars) return false;
     await onEvent({ kind: 'compaction', archiveId, archived, method, beforeChars,

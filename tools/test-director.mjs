@@ -40,8 +40,8 @@ test('cycle endpoints and invalid task IDs are validated consistently', () => {
         { maxPosition: 20, minSpacing: 0, taskList }).retryable, true);
     const prompt = buildDirectorPrompt({ tasks: taskList, cycleLength: 2, minSpacing: 0,
         aggressive: false, round: 1, lastCycle: [], woken: [], overdue: [], refSections: [] });
-    assert.match(prompt, /任务: task9/);
-    assert.doesNotMatch(prompt, /任务: task1\b|任务: task2\b/);
+    assert.match(prompt, /Nhiệm vụ: task9/);
+    assert.doesNotMatch(prompt, /Nhiệm vụ: task1\b|Nhiệm vụ: task2\b/);
 });
 
 async function harness(t, { count = 10, ignoreLatest = false, cycleLength = 4, retryLimit = 1 } = {}) {
@@ -150,8 +150,8 @@ test('director has its own output contract, corrective retry, and truthful failu
     h.replies.push('A prose analysis instead of a schedule', schedule);
     assert.equal((await h.engine.forceRun('director')).ok, true);
     assert.deepEqual(h.requests[0].map((message) => message.role), ['system', 'user']);
-    assert.doesNotMatch(h.requests[0].map((m) => m.content).join('\n'), /角色资料解析AI|仅输出分析内容/);
-    assert.match(h.requests[1].at(-1).content, /上次回复未通过排期校验/);
+    assert.doesNotMatch(h.requests[0].map((m) => m.content).join('\n'), /AI phân tích tư liệu nhân vật|chỉ xuất nội dung phân tích/);
+    assert.match(h.requests[1].at(-1).content, /Phản hồi trước không qua kiểm tra lịch/);
     h.replies.push('bad output', 'still bad');
     const failed = await h.engine.forceRun('director');
     assert.equal(failed.ok, false);
@@ -273,7 +273,7 @@ test('nonexistent task IDs are retried rather than accepted as an empty cycle', 
     h.replies.push(schedule.replace('task9', 'task999'), schedule);
     assert.equal((await h.engine.forceRun('director')).ok, true);
     assert.equal(h.requests.length, 2);
-    assert.match(h.requests[1].at(-1).content, /任务或位置均无效/);
+    assert.match(h.requests[1].at(-1).content, /đều không hợp lệ/);
 });
 
 test('every received reply publishes the counter at high floors, even without ENDED or a due task', async (t) => {

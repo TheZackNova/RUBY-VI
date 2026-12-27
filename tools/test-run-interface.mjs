@@ -109,8 +109,8 @@ globalThis.window = { SillyTavern: { getContext: () => fakeCtx() }, toastr: {}, 
 globalThis.CustomEvent = class { constructor(t, o) { this.type = t; this.detail = o?.detail; } };
 globalThis.document = { createElement: () => ({ style: {}, classList: { toggle: () => { } }, addEventListener: () => { }, appendChild: () => { }, remove: () => { }, querySelector: () => null }), addEventListener: () => { }, removeEventListener: () => { }, body: { appendChild: () => { } }, getElementById: () => null };
 
-const engine = await import('file:///D:/game/SillyTavern/nova-creator-cli/nova-creator-cli/ruby-analyzer/src/engine.js');
-const configMod = await import('file:///D:/game/SillyTavern/nova-creator-cli/nova-creator-cli/ruby-analyzer/src/config.js');
+const engine = await import('../src/engine.js');
+const configMod = await import('../src/config.js');
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
@@ -143,10 +143,10 @@ ok(r2.tasks.length === 2 && r2.tasks.every((t) => t.ok), '批量结果齐');
 // 3. 未启用/不存在 → 报错
 let err3 = '';
 try { await engine.forceRun('task', '禁用任务'); } catch (e) { err3 = e.message; }
-ok(err3.includes('未找到启用的任务'), '禁用任务报错: ' + err3.slice(0, 40));
+ok(err3.includes('Không tìm thấy nhiệm vụ đang bật'), '禁用任务报错: ' + err3.slice(0, 40));
 let err4 = '';
 try { await engine.forceRun('task', '不存在的任务'); } catch (e) { err4 = e.message; }
-ok(err4.includes('未找到'), '不存在报错');
+ok(err4.includes('Không tìm thấy'), '不存在报错');
 
 // 4. 混合：一个命中一个未命中 → 命中的照跑
 const r5 = await engine.forceRun('task', '沛霖内心, 不存在的任务');
@@ -155,7 +155,7 @@ ok(r5.completed === 1 && r5.ok === true, '混合批量只跑命中的: ' + r5.su
 // 5. 空结果失败路径
 fakeAiResult = 'x'; // 长度<2 → 内容过短失败
 const r6 = await engine.forceRun('task', '沛霖内心');
-ok(r6.ok === false && r6.failed === 1 && r6.tasks[0].reason === '内容过短', '空结果失败: ' + JSON.stringify(r6.tasks[0]));
+ok(r6.ok === false && r6.failed === 1 && r6.tasks[0].reason === 'nội dung quá ngắn', '空结果失败: ' + JSON.stringify(r6.tasks[0]));
 
 console.log(fails === 0 ? '\n=== /ruby run 手动分析接口全部测试通过 ===' : `\n=== ${fails} 项失败 ===`);
 process.exit(fails ? 1 : 0);

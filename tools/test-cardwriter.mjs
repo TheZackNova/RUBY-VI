@@ -5,6 +5,8 @@ import { EventEmitter } from 'node:events';
 import vm from 'node:vm';
 import test from 'node:test';
 import { CARDWRITER_DATA } from '../src/cardwriter-data.js';
+import * as labels from '../src/cardwriter-labels.js';
+import * as viText from '../src/vi-text.js';
 
 const source = await readFile(new URL('../src/cardwriter.js', import.meta.url), 'utf8');
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -52,6 +54,8 @@ async function host() {
         './env.js': { ctx: () => c, st, q: JSON.stringify, log() {}, warn() {} },
         './config.js': { getUi: () => ui, saveUi: (patch) => Object.assign(ui, patch) },
         './cardwriter-data.js': { CARDWRITER_DATA },
+        './cardwriter-labels.js': { ...labels },
+        './vi-text.js': { ...viText },
         './agent-mode.js': { isAgentMode: () => c.chatMetadata?.extensions?.RubyAnalyzer?.agent?.mode === 'agent' },
     };
     const mod = new vm.SourceTextModule(source + '\nexport { buildCharacterCardFromManifest as buildCard, handleGenerationEnded as capture, buildInventoryContent as inventory };', { context });
@@ -160,7 +164,7 @@ test('server readback detects a silently failed host save', async () => {
     const h = await host(); h.verifySaves();
     h.c.saveWorldInfo = async () => {};
     assert.equal(await h.api.startSession(), false);
-    assert.match(h.api.getState().lastError, /保存校验失败/);
+    assert.match(h.api.getState().lastError, /Kiểm tra lưu worldbook thất bại/);
     assert.equal(h.api.getState().active, false);
 });
 
@@ -168,7 +172,7 @@ test('record limits fail explicitly instead of silently discarding later YAML bl
     const h = await host(); await h.api.startSession('Step7');
     h.c.chat.push({ is_user: false, mes: record('任务名: One') + record('任务名: Two') });
     await h.api.capture();
-    assert.match(h.api.getState().lastError, /最多记录1条/);
+    assert.match(h.api.getState().lastError, /tối đa 1 bản ghi/);
     assert.equal(h.api.getState().lastHandledMessage, 0);
     assert.equal(h.records().length, 0);
 });
@@ -177,7 +181,7 @@ test('malformed fenced YAML is reported and the corrected message remains retrya
     const h = await host(); await h.api.startSession('Step1');
     h.c.chat.push({ is_user: false, mes: '<ruby新条目>\n```yaml\ncharacter: Retry\n</ruby新条目>' });
     await h.api.capture();
-    assert.match(h.api.getState().lastError, /围栏不完整/);
+    assert.match(h.api.getState().lastError, /không đầy đủ/);
     assert.equal(h.api.getState().lastHandledMessage, 0);
     h.c.chat[1].mes = record('character: Retry');
     await h.api.capture();
@@ -220,7 +224,7 @@ test('inventory reports actual depth, role, selective logic and vector status', 
     const h = await host();
     const text = h.api.inventory('char', 'Main', { 1: entry(1, 'A', 'Text', { position: 4, depth: 6, role: 1, keysecondary: ['B'], selective: true, selectiveLogic: 2, probability: 60, useProbability: true }),
         2: entry(2, 'Vector', 'Text', { vectorized: true }) });
-    assert.match(text, /@D6·user/); assert.match(text, /NOT ANY/); assert.match(text, /概率60%/); assert.match(text, /向量灯/);
+    assert.match(text, /@D6·user/); assert.match(text, /NOT ANY/); assert.match(text, /xác suất 60%/); assert.match(text, /向量灯/);
 });
 
 test('leaving scan mode retracts the inventory and ending a session disables its appendix', async () => {
@@ -288,9 +292,9 @@ test('existing book imports preserve activation fields, source keys and read-onl
 test('malformed manifests and process references through actual book names fail before cleanup', async () => {
     const h = await host();
     h.books.get('Draft').entries[1] = entry(1, 'RUBY写卡规则', 'Keep');
-    await assert.rejects(h.api.buildCard({ 条目: ['聊天世界书:1'] }), /必须是对象/);
-    await assert.rejects(h.api.buildCard({ 条目: [{ 记录: 'Draft:1' }] }), /流程条目/);
-    await assert.rejects(h.api.buildCard({ 条目: [{ 书: 'Draft', uid: '1junk' }] }), /无效或不存在/);
+    await assert.rejects(h.api.buildCard({ 条目: ['聊天世界书:1'] }), /phải là đối tượng/);
+    await assert.rejects(h.api.buildCard({ 条目: [{ 记录: 'Draft:1' }] }), /mục quy trình/);
+    await assert.rejects(h.api.buildCard({ 条目: [{ 书: 'Draft', uid: '1junk' }] }), /không hợp lệ hoặc không tồn tại/);
     assert.equal(h.saves, 0); assert.equal(h.books.get('Draft').entries[1].content, 'Keep');
 });
 
@@ -298,6 +302,6 @@ test('switching chats during reference loading cancels the old composition witho
     const h = await host();
     const load = h.c.loadWorldInfo;
     h.c.loadWorldInfo = async (name) => { const result = await load(name); h.switchChat(); return result; };
-    await assert.rejects(h.api.buildCard({ 条目: [{ 记录: 'Step1_001' }] }), /已切换/);
+    await assert.rejects(h.api.buildCard({ 条目: [{ 记录: 'Step1_001' }] }), /đã đổi/);
     assert.equal(h.saves, 0); assert.equal(h.downloads.length, 0);
 });

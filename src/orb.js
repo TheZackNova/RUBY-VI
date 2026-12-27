@@ -74,18 +74,18 @@ function setStatus(orb, engineState) {
     badge.dataset.state = state;
     badge.innerHTML = BADGE_ICONS[state] || BADGE_ICONS.idle;
     if (cw.active && cw.busy) {
-        orb.title = `RUBY写卡中… ${cw.stepId || ''}（正在处理完成标记/切换步骤）`;
+        orb.title = `RUBY đang viết thẻ… ${cw.stepId || ''} (đang xử lý thẻ hoàn thành/chuyển bước)`;
     } else if (cw.active) {
-        orb.title = `RUBY写卡会话 · 当前步骤 ${cw.stepId || '—'} ${cw.stepName || ''}（点击打开写卡面板）`;
+        orb.title = `Phiên RUBY viết thẻ · bước hiện tại ${cw.stepId || '—'} ${cw.stepName || ''} (bấm để mở bảng viết thẻ)`;
     } else if (engineState.running) {
-        orb.title = `RUBY 分析中… ${engineState.charName}`;
+        orb.title = `RUBY đang phân tích… ${engineState.charName}`;
     } else if (engineState.lastError || cw.lastError) {
-        orb.title = `RUBY 错误：${engineState.lastError || cw.lastError}`;
+        orb.title = `RUBY lỗi: ${engineState.lastError || cw.lastError}`;
     } else if (engineState.armed) {
         const pos = engineState.cycleLength > 0 ? `${engineState.position}/${engineState.cycleLength}` : '-';
-        orb.title = `RUBY 运行中 · ${engineState.charName} · AI回复 ${engineState.aiCount} · 周期位置 ${pos}（点击打开面板）`;
+        orb.title = `RUBY đang chạy · ${engineState.charName} · phản hồi AI ${engineState.aiCount} · vị trí chu kỳ ${pos} (bấm để mở bảng)`;
     } else {
-        orb.title = 'RUBY 待机（无角色、未配置任务或未绑定角色卡）— 点击打开面板';
+        orb.title = 'RUBY đang chờ (không có nhân vật, chưa cấu hình nhiệm vụ hoặc chưa gắn thẻ) — bấm để mở bảng';
     }
 }
 

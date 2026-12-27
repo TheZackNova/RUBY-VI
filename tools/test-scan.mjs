@@ -93,7 +93,7 @@ const inv = findChatEntry((e) => Array.isArray(e.key) && e.key.includes('RUBY写
 ok(!!inv && !inv.disable, 'A: 世界书现状条目已创建并注入');
 const invText = String(inv?.content || '');
 ok(invText.includes('uid=0') && invText.includes('大陈设定') && invText.includes('蓝灯'), 'A: 清点含 uid/条目名/灯位');
-ok(invText.includes('沈青梧NSFW') && invText.includes('副关键词[nsfw]') && invText.includes('概率60%'), 'A: 清点含副关键词/概率');
+ok(invText.includes('沈青梧NSFW') && invText.includes('từ khoá phụ [nsfw]') && invText.includes('xác suất 60%'), 'A: 清点含副关键词/概率');
 ok(invText.includes('uid=2') && invText.includes('D0·user'), 'A: 清点含 D0 位置与角色标注');
 ok(invText.includes('主世界书:N'), 'A: 清点含引用说明');
 const stepEntry = findChatEntry((e) => Array.isArray(e.key) && e.key.includes('RUBY写卡_ScanChar'));
@@ -104,7 +104,7 @@ ok(String(stepEntry?.content || '').includes('主世界书'), 'A: 步骤指令�
 console.log('=== 场景B：切换标记拒绝 ===');
 await pushAi('我们去看主世界书吧\n<ruby切换 步骤="ScanChar"/>');
 ok(cw.getState().stepId === 'ScanChar', 'B: 仍在 ScanChar（未重复切换）');
-ok(String(cw.getState().lastAction || '').includes('特殊步骤'), 'B: lastAction 提示特殊步骤: ' + cw.getState().lastAction);
+ok(String(cw.getState().lastAction || '').includes('bước đặc biệt'), 'B: lastAction 提示特殊步骤: ' + cw.getState().lastAction);
 
 // ---------- 场景C：主世界书 uid 引用合成（覆盖/沿用/原书不动） ----------
 console.log('=== 场景C：主世界书引用合成 ===');
@@ -160,7 +160,7 @@ const invD = findChatEntry((e) => Array.isArray(e.key) && e.key.includes('RUBY�
 const invDText = String(invD?.content || '');
 ok(invDText.includes('聊天世界书'), 'D: 清点范围为聊天世界书');
 ok(invDText.includes(`uid=${userUid}`) && invDText.includes('用户手写条目'), 'D: 用户手写条目在清点中');
-ok(invDText.includes('RUBY流程条目，合成清单禁止引用'), 'D: RUBY 流程条目已标注');
+ok(invDText.includes('mục quy trình của RUBY, danh sách hợp thành cấm tham chiếu'), 'D: RUBY 流程条目已标注');
 ok(invDText.includes('ruby记录_StepW_001'), 'D: 记录条目在清点中（可用 uid 引用）');
 const manifestD = {
     卡名: '聊天重建卡',
@@ -195,7 +195,7 @@ const manifestE = {
 };
 await pushAi(`确认。\n<ruby合成>\n\`\`\`json\n${JSON.stringify(manifestE, null, 2)}\n\`\`\`\n</ruby合成>`);
 ok(!downloaded, 'E: 未触发下载');
-ok(String(cw.getState().lastError || '').includes('RUBY流程条目，禁止引用'), 'E: 错误指明 RUBY 流程条目: ' + cw.getState().lastError);
+ok(String(cw.getState().lastError || '').includes('mục quy trình của RUBY, cấm tham chiếu'), 'E: 错误指明 RUBY 流程条目: ' + cw.getState().lastError);
 ok(String(cw.getState().lastError || '').includes(`《${CHAT_BOOK}》`), 'E: 错误带聊天书名与条目数');
 
 // ---------- 场景F：任意书名引用（全局导入的书，无需绑定） ----------
@@ -234,7 +234,7 @@ await cw.startSession('StepW');
 const manifestF2 = { 卡名: '坏卡', 条目: [{ 书: '不存在的书', uid: 0 }], 分析任务: [] };
 await pushAi(`确认。\n<ruby合成>\n\`\`\`json\n${JSON.stringify(manifestF2, null, 2)}\n\`\`\`\n</ruby合成>`);
 ok(!downloaded, 'F2: 不存在的书未触发下载');
-ok(String(cw.getState().lastError || '').includes('《不存在的书》不存在或为空'), 'F2: 错误指明书不存在: ' + String(cw.getState().lastError || '').slice(0, 60));
+ok(String(cw.getState().lastError || '').includes('《不存在的书》 không tồn tại hoặc rỗng'), 'F2: 错误指明书不存在: ' + String(cw.getState().lastError || '').slice(0, 60));
 
 console.log(fails === 0 ? '\n=== 特殊步骤回归全部通过 ===' : `\n=== ${fails} 项失败 ===`);
 process.exit(fails ? 1 : 0);

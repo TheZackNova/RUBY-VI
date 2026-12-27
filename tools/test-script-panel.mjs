@@ -70,7 +70,7 @@ test('stale rendered save callback refuses to write after switching cards', asyn
     fixture.activeIdentity = { avatar: 'second.png', name: 'Second' };
     const result = await fixture.renderedContext.save(() => assert.fail('stale callback must not mutate config'));
     assert.equal(result.ok, false);
-    assert.match(result.message, /角色卡已切换/);
+    assert.match(result.message, /Thẻ nhân vật đã đổi/);
     assert.equal(fixture.saved, undefined);
 });
 
@@ -82,7 +82,7 @@ test('an in-flight save stays bound to the card captured when save began', async
     fixture.finishFlush();
     const result = await saving;
     assert.equal(result.ok, false);
-    assert.match(result.message, /角色卡已切换/);
+    assert.match(result.message, /Thẻ nhân vật đã đổi/);
     assert.equal(fixture.saved.avatar, 'first.png');
 });
 

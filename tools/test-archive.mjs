@@ -124,7 +124,7 @@ test('封面索引：按聊天键记录条目概览，更新同名存档不新�
 test('玩家版面在「总结接口」后追加分析档案页签并接入刷新', async () => {
     const { readFile } = await import('node:fs/promises');
     const source = await readFile(new URL('../src/panel.js', import.meta.url), 'utf8');
-    assert.match(source, /data-sub="summary">📋 总结接口<\/div>\s*<div class="sub-tab" data-sub="archive">📖 分析档案<\/div>/);
+    assert.match(source, /data-sub="summary">📋 Nguồn tóm tắt<\/div>\s*<div class="sub-tab" data-sub="archive">📖 Hồ sơ phân tích<\/div>/);
     assert.match(source, /void archive\.ensureArchiveTab\(\)/);
     assert.match(source, /tab\.dataset\.sub === 'archive'\) void archive\.refreshArchiveTab\(\)/);
 });

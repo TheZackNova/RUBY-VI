@@ -88,12 +88,12 @@ export function makeOpenCodeHeaders(apiKey, c = ctx()) {
 function friendlyError(err) {
     const msg = String(err?.message || err || '');
     if (msg.includes('ECONNRESET') || msg.includes('socket hang up')) {
-        return 'API连接中断，请检查网络或API配置';
+        return 'Kết nối API bị ngắt, hãy kiểm tra mạng hoặc cấu hình API';
     }
     if (msg.includes('ETIMEDOUT') || msg.includes('timeout') || msg.includes('Timeout')) {
-        return 'API请求超时，请稍后重试';
+        return 'Yêu cầu API quá thời gian chờ, hãy thử lại sau';
     }
-    return msg || '未知错误';
+    return msg || 'Lỗi không xác định';
 }
 
 export function buildGenerationPayload({ apiCfg, genParams, messages }) {
@@ -153,7 +153,7 @@ async function callViaTavernService({ apiCfg, genParams, messages, signal }) {
 
     if (payload.stream) {
         if (typeof result !== 'function') {
-            throw new Error('流式响应格式异常');
+            throw new Error('Định dạng phản hồi streaming bất thường');
         }
         let text = '';
         let chunkCount = 0;
@@ -168,7 +168,7 @@ async function callViaTavernService({ apiCfg, genParams, messages, signal }) {
             // 区分三种情况：端点真的没吐文本（安全拦截/假流式空壳）、
             // 只吐了 reasoning_content（思考型模型没输出正文）、chunk 字段形态不匹配
             warn(`streaming finished with empty text: ${chunkCount} chunk(s) received, last chunk = ${lastChunkDump || '(no chunks)'}`);
-            throw new Error('API返回内容为空');
+            throw new Error('API trả về nội dung rỗng');
         }
         return text;
     }
@@ -176,7 +176,7 @@ async function callViaTavernService({ apiCfg, genParams, messages, signal }) {
     const content = result?.content;
     if (!content || String(content).trim().length < 1) {
         warn(`non-stream response empty: ${JSON.stringify(result)?.slice(0, 300)}`);
-        throw new Error('API返回内容为空');
+        throw new Error('API trả về nội dung rỗng');
     }
     return String(content);
 }
@@ -201,8 +201,8 @@ async function callViaBackendEndpoint({ apiCfg, genParams, messages, forceNonStr
     if (!c || typeof c.getRequestHeaders !== 'function') throw new Error('SillyTavern context unavailable');
     const payload = buildGenerationPayload({ apiCfg, genParams, messages });
     if (forceNonStream) payload.stream = false;
-    if (!payload.reverse_proxy && !payload.custom_url) throw new Error('未配置API地址');
-    if (!payload.model) throw new Error('未配置模型名称');
+    if (!payload.reverse_proxy && !payload.custom_url) throw new Error('Chưa cấu hình địa chỉ API');
+    if (!payload.model) throw new Error('Chưa cấu hình tên mô hình');
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort('timeout'), REQUEST_TIMEOUT_MS);
@@ -227,11 +227,11 @@ async function callViaBackendEndpoint({ apiCfg, genParams, messages, forceNonStr
         const data = await response.json();
         if (data?.error) throw new Error(String(data.message || data.error?.message || 'API returned error'));
         const text = extractContentFromResponse(data);
-        if (!text) throw new Error('API返回内容为空');
+        if (!text) throw new Error('API trả về nội dung rỗng');
         return text;
     } catch (e) {
         if (e?.name === 'AbortError' || String(e?.message || e) === 'timeout') {
-            throw new Error('API请求超时，请稍后重试');
+            throw new Error('Yêu cầu API quá thời gian chờ, hãy thử lại sau');
         }
         throw new Error(friendlyError(e));
     } finally {
@@ -270,7 +270,7 @@ async function readSseStream(response) {
             }
         }
     }
-    if (!result.trim()) throw new Error('API返回内容为空');
+    if (!result.trim()) throw new Error('API trả về nội dung rỗng');
     return result;
 }
 
@@ -318,12 +318,12 @@ async function callMainApi({ genParams, messages }) {
         };
         c.eventSource.on(c.eventTypes.CHAT_COMPLETION_SETTINGS_READY, hook);
     } else if (Object.keys(patchable).length > 0 && !isChatCompletion) {
-        warn('当前主API为文本补全通道，RUBY生成参数不覆写（沿用酒馆当前连接的采样设置）');
+        warn('API chính hiện là kênh text completion, tham số tạo của RUBY không ghi đè (giữ nguyên cài đặt lấy mẫu của kết nối SillyTavern hiện tại)');
     }
 
     try {
         const text = await c.generateRaw(options);
-        if (!text || String(text).trim().length < 1) throw new Error('API返回内容为空');
+        if (!text || String(text).trim().length < 1) throw new Error('API trả về nội dung rỗng');
         return String(text);
     } finally {
         detach();
@@ -337,9 +337,9 @@ export async function callModel({ apiCfg, genParams, messages, taskLabel }) {
     // 载荷摘要：每次调用都打印消息数/角色序列/总字符数——任务与导演同通道并排对照，
     // 空返回时直接比对两边载荷差异，不再靠猜
     const payloadSummary = Array.isArray(messages)
-        ? `${messages.length}条 [${messages.map((m) => m?.role || '?').join(',')}] ${messages.reduce((sum, m) => sum + String(m?.content ?? '').length, 0)}字符`
-        : `非数组载荷: ${typeof messages}`;
-    log(`AI call: ${taskLabel || 'task'} | channel=${viaMain ? 'tavern generateRaw quiet (主通道，绕过预设注入)' : 'tavern ChatCompletionService (自定义端点)'} | url=${viaMain ? '-' : (apiCfg.url || '未配置')} | model=${viaMain ? '当前酒馆连接' : (apiCfg.model || '未设置')} | stream=${viaMain ? '(主通道自身)' : (apiCfg.stream !== false)} | payload=${payloadSummary}`);
+        ? `${messages.length} tin [${messages.map((m) => m?.role || '?').join(',')}] ${messages.reduce((sum, m) => sum + String(m?.content ?? '').length, 0)} ký tự`
+        : `Payload không phải mảng: ${typeof messages}`;
+    log(`AI call: ${taskLabel || 'task'} | channel=${viaMain ? 'tavern generateRaw quiet (kênh chính, bỏ qua phần tiêm của preset)' : 'tavern ChatCompletionService (endpoint tuỳ chỉnh)'} | url=${viaMain ? '-' : (apiCfg.url || 'chưa cấu hình')} | model=${viaMain ? 'kết nối SillyTavern hiện tại' : (apiCfg.model || 'chưa đặt')} | stream=${viaMain ? '(theo kênh chính)' : (apiCfg.stream !== false)} | payload=${payloadSummary}`);
 
     if (viaMain) {
         return callMainApi({ genParams, messages });
@@ -378,7 +378,7 @@ export async function callModel({ apiCfg, genParams, messages, taskLabel }) {
         }
     } catch (e) {
         if (e?.name === 'AbortError' || String(e?.message || e) === 'timeout') {
-            throw new Error('API请求超时，请稍后重试');
+            throw new Error('Yêu cầu API quá thời gian chờ, hãy thử lại sau');
         }
         throw new Error(friendlyError(e));
     } finally {
@@ -406,7 +406,7 @@ export async function fetchModelList(baseUrl, apiKey) {
             : [];
         if (res.ok && models.length) return [...new Set(models)];
         const message = data?.message || data?.error?.message || `${res.status} ${res.statusText || ''}`.trim();
-        throw new Error(`OpenCode Go 模型列表获取失败（${message}）`);
+        throw new Error(`Lấy danh sách mô hình OpenCode Go thất bại (${message})`);
     }
     const cleanBase = String(baseUrl || '').trim()
         .replace(/\/+$/, '')
@@ -414,7 +414,7 @@ export async function fetchModelList(baseUrl, apiKey) {
         .replace(/\/chat\/completions$/i, '')
         .replace(/\/models$/i, '');
 
-    if (!cleanBase) throw new Error('请填写API地址');
+    if (!cleanBase) throw new Error('Hãy điền địa chỉ API');
 
     if (typeof c?.getRequestHeaders === 'function') {
         try {
@@ -457,5 +457,5 @@ export async function fetchModelList(baseUrl, apiKey) {
             lastError = e?.message || '';
         }
     }
-    throw new Error(`连接失败，请检查 URL 和 KEY${lastError ? `（${lastError}）` : ''}`);
+    throw new Error(`Kết nối thất bại, hãy kiểm tra URL và KEY${lastError ? ` (${lastError})` : ''}`);
 }

@@ -106,7 +106,7 @@ console.log('=== 场景B：手动 compose ===');
 await freshSession();
 chat.push({ is_user: false, mes: manifestOf({ 卡名: '手动卡' }) });
 const res = await cw.composeFromChat();
-ok(String(res).includes('合成完成'), 'B: compose 返回: ' + res);
+ok(String(res).includes('Hợp thành xong'), 'B: compose 返回: ' + res);
 ok(!!downloaded, 'B: compose 触发下载');
 if (downloaded) {
     const json = JSON.parse(downloaded.parts.join(''));
@@ -121,7 +121,7 @@ eventSource.emit(eventTypes.GENERATION_ENDED); // 用户楼层不应被自动检
 await new Promise((r) => setTimeout(r, 1500));
 ok(!downloaded, 'C: 用户楼层清单不被自动检测（仅 AI 楼层）');
 const resC = await cw.composeFromChat();
-ok(String(resC).includes('合成完成'), 'C: 手动合成接受用户楼层清单: ' + resC);
+ok(String(resC).includes('Hợp thành xong'), 'C: 手动合成接受用户楼层清单: ' + resC);
 ok(!!downloaded, 'C: 触发下载');
 if (downloaded) {
     const json = JSON.parse(downloaded.parts.join(''));
@@ -131,7 +131,7 @@ if (downloaded) {
 await freshSession();
 chat.push({ is_user: true, mes: '清单确认。\n<ruby合成>\n```json\n{"卡名": "坏卡", "开场白来源": ,}\n```\n</ruby合成>' });
 const resBad = await cw.composeFromChat();
-ok(String(resBad).includes('未找到'), 'C: 非法 JSON 清单被拒绝: ' + resBad);
+ok(String(resBad).includes('Không tìm thấy'), 'C: 非法 JSON 清单被拒绝: ' + resBad);
 
 console.log(fails === 0 ? '\n=== 回补弹窗回归全部通过 ===' : `\n=== ${fails} 项失败 ===`);
 process.exit(fails ? 1 : 0);

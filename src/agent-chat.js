@@ -4,13 +4,13 @@ import { isAgentMode } from './agent-mode.js';
 
 export function getAgentComposerStatus(state = {}) {
     if (state.mode !== 'agent') return { tone: 'off', text: '' };
-    if (state.switching) return { tone: 'busy', text: 'RUBY Agent：正在切换模式，请稍候' };
+    if (state.switching) return { tone: 'busy', text: 'RUBY Agent: đang chuyển chế độ, vui lòng chờ' };
     if (state.running) {
-        const phase = state.phase || '正在处理';
-        const waiting = ['请求模型', '等待限流'].includes(phase) || phase.startsWith('等待');
-        return { tone: 'busy', text: `RUBY Agent：${waiting ? '等待回复' : phase} · 正在工作，新输入会保留` };
+        const phase = state.phase || 'đang xử lý';
+        const waiting = ['Gọi mô hình', 'Chờ giới hạn tốc độ'].includes(phase) || phase.startsWith('Chờ');
+        return { tone: 'busy', text: `RUBY Agent: ${waiting ? 'chờ phản hồi' : phase} · đang làm việc, nội dung nhập mới sẽ được giữ lại` };
     }
-    return { tone: 'idle', text: 'RUBY Agent：空闲，可在此输入并发送' };
+    return { tone: 'idle', text: 'RUBY Agent: đang rảnh, có thể nhập và gửi tại đây' };
 }
 
 export function agentKeyAction(event, { composer = false, inputFocus = composer, popup = false, editing = false, sendOnEnter = false, hasText = false } = {}) {
@@ -32,11 +32,11 @@ export function installAgentChat({ document: doc = globalThis.document, getConte
         if (!textarea) return;
         const c = getContext();
         const text = textarea.value;
-        if (controller.getState().running) { notify('Agent正在工作，当前输入已保留；请先停止或等待完成'); return; }
+        if (controller.getState().running) { notify('Agent đang làm việc, nội dung vừa nhập đã được giữ lại. Hãy dừng hoặc chờ hoàn tất'); return; }
         if (c?.is_send_press || c?.isGenerating?.() || c?.streamingProcessor && !c.streamingProcessor.isFinished) {
-            notify('酒馆仍在生成，请先停止原生成再发送Agent任务'); return;
+            notify('SillyTavern vẫn đang tạo phản hồi, hãy dừng rồi mới gửi việc cho Agent'); return;
         }
-        if (!text.trim()) { notify('Agent模式不自动续写，请输入需求'); return; }
+        if (!text.trim()) { notify('Chế độ Agent không tự viết tiếp, hãy nhập yêu cầu'); return; }
         // Slash text is intentionally treated as an Agent instruction, never evaluated by STscript.
         textarea.value = '';
         textarea.dispatchEvent(new Event('input', { bubbles: true }));
@@ -52,7 +52,7 @@ export function installAgentChat({ document: doc = globalThis.document, getConte
         event.preventDefault(); event.stopImmediatePropagation();
         if (target.id === 'send_but') submitDraft();
         else if (target.id === 'mes_stop') controller.stop();
-        else notify('Agent模式不执行角色重生成、续写或切换回复；请在聊天框继续提出修改要求');
+        else notify('Chế độ Agent không tạo lại, viết tiếp hay đổi swipe. Hãy gửi yêu cầu chỉnh sửa trong khung chat');
     };
     const onKey = (event) => {
         if (!isAgentMode(getContext())) return;
@@ -68,7 +68,7 @@ export function installAgentChat({ document: doc = globalThis.document, getConte
         if (action === 'composition') return;
         event.preventDefault();
         if (action === 'send') submitDraft();
-        else notify('Agent模式请在聊天框发送需求，或用停止按钮中止当前任务');
+        else notify('Ở chế độ Agent, hãy gửi yêu cầu trong khung chat hoặc bấm nút dừng để ngừng việc hiện tại');
     };
     const updateBadge = () => {
         const form = doc.querySelector('#send_form');

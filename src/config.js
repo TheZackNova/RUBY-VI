@@ -4,7 +4,7 @@ const SETTINGS_KEY = 'RubyAnalyzer';
 
 export const DEFAULT_STARTUP = {
     enabled: false,
-    displayName: '开局分析',
+    displayName: 'Phân tích mở đầu',
     triggerFloors: [1, 2],
     cyclePositions: [1, 2],
     promptKey: '',
@@ -30,7 +30,7 @@ export const DEFAULT_STARTUP = {
 
 export const DEFAULT_DIRECTOR = {
     enabled: false,
-    displayName: '导演模式',
+    displayName: 'Chế độ đạo diễn',
     cycleLength: 20,        // 周期长短（次AI回复）；导演永远位于周期位置1
     aggressive: false,      // 激进模式：导演自决下次出现时间（输出"下次导演间隔"）
     minSpacing: 0,          // 任务最低间隔（次AI回复）；0=完全由AI决定
@@ -40,8 +40,8 @@ export const DEFAULT_DIRECTOR = {
     // 导演专注阅读（默认开）：排期只读每层首尾各100字——导演有任务清单/参考池/总结等足够参考，
     // 全文喂入反而稀释格式纪律（输出未包yaml/解析不出位置任务的主要诱因）
     focusRead: true,
-    skimHead: 100,
-    skimTail: 100,
+    skimHead: 300,
+    skimTail: 300,
 };
 
 const makeDefaultDirectorApi = () => ({
@@ -55,7 +55,7 @@ const makeDefaultDirectorApi = () => ({
 
 export const makeDefaultPreset = () => ({
     id: 'default',
-    name: '默认方案',
+    name: 'Phương án mặc định',
     description: '',
     referencePool: [],
     tasks: [],
@@ -96,7 +96,7 @@ export function normalizeApiProfile(raw) {
     const provider = p.provider === 'main' ? 'main' : 'custom';
     return {
         id: String(p.id || `api_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`),
-        name: String(p.name || '未命名 API 方案').trim().slice(0, 80) || '未命名 API 方案',
+        name: String(p.name || 'Phương án API chưa đặt tên').trim().slice(0, 80) || 'Phương án API chưa đặt tên',
         provider,
         url: provider === 'custom' ? String(p.url || '').trim().replace(/\/+$/, '') : '',
         // 明文密钥仅存在本机 extensionSettings；这里不参与卡片数据归一化/导出。
@@ -293,7 +293,7 @@ export function normalizePreset(raw) {
     const p = (raw && typeof raw === 'object') ? raw : {};
     const preset = makeDefaultPreset();
     preset.id = String(p.id || `preset_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
-    preset.name = String(p.name || '未命名方案');
+    preset.name = String(p.name || 'Phương án chưa đặt tên');
     preset.description = String(p.description || '');
     preset.referencePool = Array.isArray(p.referencePool)
         ? p.referencePool.map((r) => ({
@@ -333,7 +333,7 @@ export function normalizeTask(raw) {
     const task = {
         id: Number(t.id) || 0,
         enabled: t.enabled !== false,
-        displayName: String(t.displayName || `任务#${t.id || '?'}`),
+        displayName: String(t.displayName || `Nhiệm vụ #${t.id || '?'}`),
         cyclePositions: normalizePositions(t.cyclePositions ?? t.cyclePosition ?? t.triggerFloor),
         cyclePosition: 0,
         triggerFloor: 0,
@@ -452,7 +452,7 @@ async function flushCardPersist() {
         log(`card config persisted for ${job.identity.name} (${job.value === null ? 'removed' : 'updated'})`);
     } catch (e) {
         warn(`card persist failed: ${e?.message || e}`);
-        window.toastr?.error?.(`RUBY：角色卡配置写入失败（${e?.message || e}）`, '', { timeOut: 6000 });
+        window.toastr?.error?.(`RUBY: ghi cấu hình vào thẻ nhân vật thất bại (${e?.message || e})`, '', { timeOut: 6000 });
     }
 }
 
@@ -685,16 +685,16 @@ export function saveUi(patch = {}) {
  */
 export function parseImportTemplate(raw) {
     const data = (raw && typeof raw === 'object') ? raw : null;
-    if (!data) throw new Error('无效的JSON数据');
+    if (!data) throw new Error('Dữ liệu JSON không hợp lệ');
 
     const metaOk = data._meta?.type === 'RUBY_ANALYZER_PRESET';
     const hasPresets = Array.isArray(data.presets) && data.presets.length > 0;
     const hasLegacy = Array.isArray(data.tasks) || Array.isArray(data.referencePool);
     if (!metaOk && !hasPresets && !hasLegacy) {
-        throw new Error('不是有效的RUBY配置模板文件');
+        throw new Error('Không phải tệp mẫu cấu hình RUBY hợp lệ');
     }
     if (!hasPresets && !hasLegacy) {
-        throw new Error('模板内容为空（未找到方案数据）');
+        throw new Error('Nội dung mẫu rỗng (không tìm thấy dữ liệu phương án)');
     }
 
     let presets;
@@ -705,7 +705,7 @@ export function parseImportTemplate(raw) {
     } else if (hasLegacy) {
         const single = normalizePreset({
             id: String(data.activePresetId || 'default'),
-            name: '导入的方案',
+            name: 'Phương án đã nhập',
             description: '',
             referencePool: Array.isArray(data.referencePool) ? data.referencePool : [],
             tasks: Array.isArray(data.tasks) ? data.tasks : [],
@@ -736,7 +736,7 @@ export function parseImportTemplate(raw) {
         gen: (data.gen && typeof data.gen === 'object') ? data.gen : {},
         presets,
         activePresetId,
-        sourceVersion: String(data._meta?.version || '未知'),
+        sourceVersion: String(data._meta?.version || 'Không rõ'),
         sourceTime: String(data._meta?.exportTime || ''),
         presetCount: presets.length,
         taskCount: presets.reduce((sum, p) => sum + (p.tasks || []).length, 0),

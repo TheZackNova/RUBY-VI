@@ -99,7 +99,7 @@ async function rubyCommandCallback(args, text) {
                     const charBookName = await worldbook.getCharBookName();
                     if (charBookName) {
                         const stats = await worldbook.setVersionEntryGroups(charBookName, suffix);
-                        versionNote = ` | entries: ${suffix} 组已整备（孪生 ${stats.laoCount} 条：启停改动 lao=${stats.changedLao} xiao=${stats.changedXiao}）`;
+                        versionNote = ` | entries: đã chuẩn bị nhóm ${suffix} (${stats.laoCount} mục song sinh: đổi bật/tắt lao=${stats.changedLao} xiao=${stats.changedXiao})`;
                     }
                 } catch (e) {
                     warn(`version entry groups toggle failed: ${e?.message || e}`);
@@ -174,7 +174,7 @@ async function rubyCommandCallback(args, text) {
             try {
                 const key = String(args?.key64 === undefined ? (args?.key ?? '') : decodeURIComponent(args.key64));
                 if (!key.trim()) {
-                    return 'usage: /ruby write key=<关键词> [book=chat] [var=<变量名>] [content=...] [keys=逗号附加] [comment=...] [constant=true|false] [order=N] [depth=N]';
+                    return 'usage: /ruby write key=<từ khoá> [book=chat] [var=<tên biến>] [content=...] [keys=từ khoá thêm, cách nhau bằng dấu phẩy] [comment=...] [constant=true|false] [order=N] [depth=N]';
                 }
                 const strict = flag(args?.strict);
                 const encodedKey = args?.key64 !== undefined;
@@ -292,7 +292,7 @@ if (sub === 'run') {
             }
             return format(await forceRun('task', taskSpec));
         }
-        return 'usage: /ruby [panel | status | run | reload | preset <名称> | read <关键词> [json=true] [all=true] [book=chat|char|<任意书名>] [raw=true] | write key=<关键词> [book=chat] [var=<变量名>] [content=...] | cw ...]  (run: task=<id> | startup=true | all=true | director=true)';
+        return 'usage: /ruby [panel | status | run | reload | preset <tên> | read <từ khoá> [json=true] [all=true] [book=chat|char|<tên sách bất kỳ>] [raw=true] | write key=<từ khoá> [book=chat] [var=<tên biến>] [content=...] | cw ...] (run: task=<id> | startup=true | all=true | director=true)<id> | startup=true | all=true | director=true)';
     } catch (e) {
         return `RUBY error: ${e.message}`;
     }
@@ -410,7 +410,7 @@ function registerRubyCommand() {
             returns: 'status text',
             unnamedArgumentList: unnamedArgs,
             namedArgumentList: namedArgs,
-            helpString: 'RUBY analyzer control: open panel, check status, force-run tasks, reload config, switch presets, read/write worldbook entries.<br>Examples: <code>/ruby panel</code>, <code>/ruby status</code>, <code>/ruby run task=沛霖内心 json=true</code>, <code>/ruby read 沛霖内心 json=true</code>, <code>/ruby write key=装甲叛客_敌情 var=_rp_content</code>, <code>/ruby reload</code>',
+            helpString: 'RUBY analyzer control: open panel, check status, force-run tasks, reload config, switch presets, read/write worldbook entries.<br>Examples: <code>/ruby panel</code>, <code>/ruby status</code>, <code>/ruby run task="Nội tâm Lan" json=true</code>, <code>/ruby read "Nội tâm Lan" json=true</code>, <code>/ruby write key="Tình hình địch" var=_rp_content</code>, <code>/ruby reload</code>',
             aliases: ['rubyanalyzer'],
             callback: rubyCommandCallback,
         }));

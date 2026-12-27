@@ -1,3 +1,5 @@
+import { includesTerm } from './vi-text.js';
+
 export function taskPositions(task) {
     // 仅手动任务（manualOnly）：摘出周期/导演调度，只保留 /ruby task= 手动触发与关键词扫描
     if (task?.manualOnly) return [];
@@ -57,7 +59,7 @@ export function collectTasksAtPosition(startupTask, tasks, position, identity) {
             result.push({
                 type: 'startup',
                 config: startupTask,
-                displayName: startupTask.displayName || '开局分析',
+                displayName: startupTask.displayName || 'Phân tích mở đầu',
                 triggeredAt: position,
                 source: 'auto',
             });
@@ -71,7 +73,7 @@ export function collectTasksAtPosition(startupTask, tasks, position, identity) {
             result.push({
                 type: `task_${task.id}`,
                 config: task,
-                displayName: task.displayName || `任务#${task.id}`,
+                displayName: task.displayName || `Nhiệm vụ #${task.id}`,
                 triggeredAt: position,
                 source: 'auto',
             });
@@ -83,12 +85,12 @@ export function collectTasksAtPosition(startupTask, tasks, position, identity) {
 export function allEnabledTasks(startupTask, tasks, identity) {
     const list = [];
     if (startupTask?.enabled && taskMatchesCharacter(startupTask, identity)) {
-        list.push({ type: 'startup', config: startupTask, displayName: startupTask.displayName || '开局分析' });
+        list.push({ type: 'startup', config: startupTask, displayName: startupTask.displayName || 'Phân tích mở đầu' });
     }
     for (const task of tasks || []) {
         if (!task?.enabled) continue;
         if (!taskMatchesCharacter(task, identity)) continue;
-        list.push({ type: `task_${task.id}`, config: task, displayName: task.displayName || `任务#${task.id}` });
+        list.push({ type: `task_${task.id}`, config: task, displayName: task.displayName || `Nhiệm vụ #${task.id}` });
     }
     return list;
 }
@@ -106,7 +108,7 @@ export function nextTaskPosition(current, startupTask, tasks, identity) {
     for (const pos of sorted) {
         if (pos > current) return pos;
     }
-    return sorted.length > 0 ? `${sorted[0]}（下周期）` : '无';
+    return sorted.length > 0 ? `${sorted[0]} (chu kỳ sau)` : 'không';
 }
 
 export function shouldRunByKeywordScan(taskConfig, scanText) {
@@ -115,7 +117,6 @@ export function shouldRunByKeywordScan(taskConfig, scanText) {
         ? taskConfig.keywordScanKeywords.map((k) => String(k || '').trim()).filter(Boolean)
         : [];
     if (keywords.length === 0) return { run: true, keywords, matched: [] };
-    const text = String(scanText || '').toLowerCase();
-    const matched = keywords.filter((keyword) => text.includes(keyword.toLowerCase()));
+    const matched = keywords.filter((keyword) => includesTerm(scanText, keyword));
     return { run: matched.length > 0, keywords, matched };
 }

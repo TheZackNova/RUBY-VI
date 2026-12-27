@@ -74,6 +74,76 @@ const KEEP_TAIL_PATTERNS = [
     { name: '否定转折', re: '不是[^，。！？\\n]{1,24}，?倒是([^，。！？\\n]{1,40})', rep: '$1' },
 ];
 
+// ---------- Tiếng Việt ----------
+// Xoá máy móc trong tiếng Việt dễ làm gãy câu (xoá động từ, danh từ là câu cụt ngay), nên ở đây chỉ có
+// những cụm bỏ đi mà câu vẫn trọn vẹn: trạng từ, cụm so sánh, cụm giọng điệu. Phần còn lại do thư viện ràng buộc lo ở tầng prompt.
+const VI_EDGE = '[\\p{L}\\p{M}\\p{N}_]';
+const VI_GROUPS = [
+    { name: 'từ mơ hồ', patterns: ['dường như', 'tựa hồ(?: như)?', 'có vẻ như'] },
+    { name: 'so sánh cũ mòn', patterns: [
+        '(?:giống |hệt )?(?:như|tựa) (?:một )?(?:chú |con )?nai (?:con|tơ|nhỏ)(?: đang| bị)? (?:hoảng sợ|hoảng hốt|giật mình|kinh hãi)',
+        '(?:giống |hệt )?(?:như|tựa) (?:một )?(?:chú |con )?(?:mèo con|mèo nhỏ|thỏ con|thỏ nhỏ|thú nhỏ)',
+        '(?:giống |hệt )?như (?:được )?tắm (?:trong )?gió xuân', '(?:giống |hệt )?như gió xuân phả (?:vào|qua) mặt',
+    ] },
+    { name: 'mức độ cực đoan', patterns: [
+        'vô cùng(?! tận)', 'cực kỳ', 'cực kì', '(?:đến |tới )?tột cùng', '(?:đến |tới )?cực độ',
+        // "không hoàn toàn", "chưa tuyệt đối": bỏ đi là đảo nghĩa, nên giữ
+        '(?<!(?:không|chưa|chẳng|chả)(?: phải)? )(?:một cách )?(?:hoàn toàn|tuyệt đối)(?! (?:trái ngược|khác|giống|mới))',
+    ] },
+    { name: 'dán nhãn vô thức', patterns: ['bất giác', '(?:một cách|trong) vô thức', 'không tự chủ được(?: mà)?'] },
+    { name: 'giọng điệu', patterns: [
+        '(?:bằng|với) (?:một )?(?:chất giọng|giọng điệu|giọng nói|giọng|ngữ khí)(?: [\\p{L}\\p{M}]+){0,3} (?:không cho phép|không thể|không cho|không để) (?:ai )?(?:từ chối|chối từ|cãi lại|phản bác|nghi ngờ|kháng cự)',
+        'chắc như đinh đóng cột',
+    ] },
+].map(({ name, patterns }) => ({
+    name,
+    // Nuốt luôn khoảng trắng phía trước (hoặc phía sau khi cụm đứng đầu câu) để không để lại hai dấu cách
+    re: new RegExp(`(?<!${VI_EDGE})(?:${patterns.join('|')})(?!${VI_EDGE})`, 'giu'),
+}));
+
+// "không phải A mà là B": chỉ giữ B, đúng cách xử lý của thư viện ràng buộc
+const VI_KEEP_TAIL = [
+    { re: /(?<![\p{L}\p{M}\p{N}_])(?:không|chẳng) phải(?: là)? [^,.!?;:\n]{1,60},? mà(?: chính)? (là|vì|do) /giu, tail: (word) => `${word} ` },
+    { re: /(?<![\p{L}\p{M}\p{N}_])thay vì nói(?: là| rằng)? [^,.!?;:\n]{1,60},? (?:chi bằng|thà|hãy) nói(?: là| rằng)? /giu, tail: () => '' },
+];
+
+const upperFirst = (value) => value.replace(/^(\s*)(\p{L})/u, (_, space, letter) => space + letter.toUpperCase());
+const isUpper = (value) => /^\p{Lu}/u.test(value);
+
+/** Bỏ một cụm rồi vá lại khoảng trắng và chữ hoa đầu câu quanh chỗ vừa bỏ. */
+function cutVietnamese(text, re, tail = () => '') {
+    let count = 0;
+    let out = '';
+    let from = 0;
+    for (const match of text.matchAll(re)) {
+        count++;
+        out += text.slice(from, match.index);
+        from = match.index + match[0].length;
+        let kept = tail(match[1]);
+        if (!kept) {
+            // Cụm được ngăn bằng dấu phẩy ở cả hai đầu, hoặc đứng đầu câu trước dấu phẩy: bỏ luôn một dấu phẩy
+            const atStart = /(?:^|[\n.!?:"“”】\]]|[-•])[ \t]*$/u.test(out);
+            const comma = text.slice(from).match(/^[ \t]*,/);
+            if (comma && (atStart || /,[ \t]*$/.test(out))) from += comma[0].length;
+            if (atStart || /(?:^|\s)$/.test(out)) from += text.slice(from).match(/^[ \t]*/)[0].length;
+        }
+        if (isUpper(match[0])) {
+            if (kept) kept = upperFirst(kept);
+            else {
+                const rest = upperFirst(text.slice(from));
+                text = text.slice(0, from) + rest;
+            }
+        }
+        out += kept;
+    }
+    return { text: count ? out + text.slice(from) : text, count };
+}
+
+/** Dọn khoảng trắng thừa trước dấu câu; không đụng thụt lề đầu dòng của YAML. */
+const tidyVietnamese = (text) => text
+    .replace(/(\S)[ \t]+([,.!?;:](?=\s|$))/gm, '$1$2')
+    .replace(/,(?:[ \t]*,)+/g, ',');
+
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** 删词后的边界清理：重复标点收敛、行首残留的孤立标点删除（保留缩进，不动 YAML 结构） */
@@ -124,6 +194,23 @@ export function sanitizeReply(text) {
     }
 
     if (removed.length) out = tidyAfterSanitize(out);
+
+    const vietnamese = [];
+    let viOut = out.normalize('NFC');
+    const cut = (name, re, tail) => {
+        const result = cutVietnamese(viOut, re, tail);
+        if (!result.count) return;
+        viOut = result.text;
+        const same = vietnamese.find((item) => item.name === name);
+        if (same) same.count += result.count;
+        else vietnamese.push({ name, count: result.count });
+    };
+    for (const p of VI_KEEP_TAIL) cut('đảo phủ định', p.re, p.tail);
+    for (const g of VI_GROUPS) cut(g.name, g.re);
+    if (vietnamese.length) {
+        out = tidyVietnamese(viOut);
+        removed.push(...vietnamese);
+    }
     return { text: out, removed };
 }
 

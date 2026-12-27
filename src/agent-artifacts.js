@@ -23,15 +23,15 @@ export function extendAgentArtifacts(tools, { getContext = ctx, signal, onArtifa
     const avatar = origin?.characters?.[origin.characterId]?.avatar;
     const guard = () => {
         const c = getContext();
-        if (signal?.aborted) throw new Error('Agent已停止');
+        if (signal?.aborted) throw new Error('Agent đã dừng');
         if (c?.chatMetadata !== origin?.chatMetadata || c?.characterId !== origin?.characterId
             || c?.groupId !== origin?.groupId || c?.getCurrentChatId?.() !== id
-            || c?.characters?.[c.characterId]?.avatar !== avatar) throw new Error('聊天或角色已切换，未导出');
+            || c?.characters?.[c.characterId]?.avatar !== avatar) throw new Error('Cuộc trò chuyện hoặc nhân vật đã đổi, chưa xuất');
     };
     return {
         ...tools,
         definitions: [...tools.definitions, { type: 'function', function: {
-            name: 'export_character_card', description: '从授权世界书中选取成品条目导出v3角色卡JSON，保留来源字段，不整理或删除原书。必须先与创作者确认交付；不要包含brief/draft/progress等工作记录。可附当前角色的局部正则和RUBY配置，不读取其他角色卡字段。',
+            name: 'export_character_card', description: 'Chọn các mục thành phẩm trong worldbook được cấp quyền để xuất JSON thẻ nhân vật v3. Giữ nguyên các trường nguồn, không sắp xếp lại hay xoá sách gốc. Phải xác nhận bàn giao với người viết trước; không đưa ghi chép công việc như brief/draft/progress vào. Có thể kèm regex cục bộ và cấu hình RUBY của nhân vật hiện tại, không đọc trường của thẻ khác.',
             parameters: { type: 'object', properties: {
                 name: { type: 'string' }, description: { type: 'string' }, firstMessage: { type: 'string' },
                 entries: { type: 'array', minItems: 1, maxItems: 500, items: { type: 'object', properties: { bookId: { type: 'string' }, uid: { type: 'integer', minimum: 0 } }, required: ['bookId', 'uid'], additionalProperties: false } },
@@ -41,13 +41,13 @@ export function extendAgentArtifacts(tools, { getContext = ctx, signal, onArtifa
         async execute(name, args) {
             if (name !== 'export_character_card') return tools.execute(name, args);
             guard();
-            if (typeof args.name !== 'string' || !args.name.trim() || !Array.isArray(args.entries) || !args.entries.length || args.entries.length > 500) throw new Error('请指定卡名及1–500个成品条目引用');
-            for (const field of ['description', 'firstMessage']) if (args[field] !== undefined && typeof args[field] !== 'string') throw new Error(`${field}必须是字符串`);
+            if (typeof args.name !== 'string' || !args.name.trim() || !Array.isArray(args.entries) || !args.entries.length || args.entries.length > 500) throw new Error('Hãy cung cấp tên thẻ và 1–500 tham chiếu tới mục thành phẩm');
+            for (const field of ['description', 'firstMessage']) if (args[field] !== undefined && typeof args[field] !== 'string') throw new Error(`${field} phải là chuỗi`);
             const entries = [], seen = new Set();
             for (const reference of args.entries) {
-                if (!reference || typeof reference.bookId !== 'string' || !Number.isSafeInteger(reference.uid) || reference.uid < 0) throw new Error('条目引用必须包含合法bookId和uid');
+                if (!reference || typeof reference.bookId !== 'string' || !Number.isSafeInteger(reference.uid) || reference.uid < 0) throw new Error('Tham chiếu mục phải có bookId và uid hợp lệ');
                 const key = JSON.stringify([reference.bookId, reference.uid]);
-                if (seen.has(key)) throw new Error('成品条目引用重复，请先整理清单');
+                if (seen.has(key)) throw new Error('Tham chiếu mục thành phẩm bị trùng, hãy dọn lại danh sách trước');
                 seen.add(key);
                 const entry = await tools.readFullEntry(reference.bookId, reference.uid);
                 guard();

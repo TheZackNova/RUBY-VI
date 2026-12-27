@@ -9,6 +9,7 @@ const original = await readFile(moduleUrl, 'utf8');
 let registration;
 globalThis.__registerSexCombatTest = (value) => { registration = value; };
 const source = original.replace("import { registerCardScript } from '../script-registry.js';", 'const registerCardScript = globalThis.__registerSexCombatTest;')
+    .replace("'../vi-text.js'", JSON.stringify(new URL('../vi-text.js', moduleUrl).href))
     .replace("'../env.js'", JSON.stringify(new URL('../env.js', moduleUrl).href))
     .replace("'./sex-combat-view.js'", JSON.stringify(new URL('../scripts/sex-combat-view.js', moduleUrl).href));
 const api = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -235,7 +236,7 @@ test('UI registration uses current-config save contract and awaits Promise', asy
     assert.equal(completed, true);
     assert.equal(ui.saved.marker, 'custom');
     assert.equal(ui.saved.customKey, 'preserved');
-    assert.match(ui.root.innerHTML, /脚本配置已保存/);
+    assert.match(ui.root.innerHTML, /Đã lưu cấu hình script/);
 });
 
 test('UI character CRUD preserves unsaved fields and displays levels immediately', async () => {
@@ -252,7 +253,7 @@ test('UI character CRUD preserves unsaved fields and displays levels immediately
     row.querySelector('.sc-name').value = 'Carol';
     row.querySelector('.sc-exp').value = '50';
     await row.querySelector('.sc-exp').fire('input');
-    assert.equal(row.querySelector('.sc-level').textContent, '老手');
+    assert.equal(row.querySelector('.sc-level').textContent, 'Lão luyện');
     await ui.root.querySelector('#sc-save').fire('click');
     assert.deepEqual(ui.saved.characters, [{ name: 'Carol', experience: 50 }]);
     await ui.root.rows[0].querySelector('.sc-del').fire('click');
@@ -260,7 +261,7 @@ test('UI character CRUD preserves unsaved fields and displays levels immediately
     assert.deepEqual(ui.saved.characters, []);
     await ui.root.querySelector('#sc-judgment').fire('click');
     assert.equal(ui.saved.defaultJudgment, false);
-    assert.deepEqual([0, 10, 25, 50, 100].map(level), ['处子', '新手', '经验', '老手', '魅魔']);
+    assert.deepEqual([0, 10, 25, 50, 100].map(level), ['Lần đầu', 'Tập sự', 'Có kinh nghiệm', 'Lão luyện', 'Mị ma']);
 });
 
 test('UI supports forty consecutive character additions, edits and deletion before a single save', async () => {
@@ -277,7 +278,7 @@ test('UI supports forty consecutive character additions, edits and deletion befo
     assert.equal(ui.root.querySelector('#sc-trigger-value').value, 'custom-trigger');
     ui.root.rows[2].querySelector('.sc-exp').value = '100';
     await ui.root.rows[2].querySelector('.sc-exp').fire('input');
-    assert.equal(ui.root.rows[2].querySelector('.sc-level').textContent, '魅魔');
+    assert.equal(ui.root.rows[2].querySelector('.sc-level').textContent, 'Mị ma');
     await ui.root.rows[1].querySelector('.sc-del').fire('click');
     assert.equal(ui.root.rows.length, 39);
     await ui.root.querySelector('#sc-save').fire('click');
@@ -291,7 +292,7 @@ test('UI validation and rejected saves show errors without throwing', async () =
     ui.root.querySelector('#sc-marker').value = 'report';
     await ui.root.querySelector('#sc-save').fire('click');
     assert.equal(ui.saved, undefined);
-    assert.match(ui.root.querySelector('#sc-feedback').textContent, /不能与解析标签相同/);
+    assert.match(ui.root.querySelector('#sc-feedback').textContent, /không được trùng thẻ cần đọc/);
     ui.root.querySelector('#sc-marker').value = 'xingdou';
     ui.root.querySelector('#sc-default-exp').value = '-1';
     await ui.root.querySelector('#sc-save').fire('click');
@@ -331,7 +332,7 @@ test('card switches during async config save cannot install Regex into the new c
     const ui = render(config, async () => { characterId = 1; }, host);
     await ui.root.querySelector('#sc-install-regex').fire('click');
     assert.equal(writes, 0);
-    assert.match(ui.root.querySelector('#sc-feedback').textContent, /角色卡已切换/);
+    assert.match(ui.root.querySelector('#sc-feedback').textContent, /Thẻ nhân vật đã đổi/);
     assert.equal(characters[1].data.extensions.regex_scripts, undefined);
     delete globalThis.window;
 });
@@ -346,5 +347,5 @@ test('reloading the same card object during save does not falsely report a card 
     assert.equal(writes.length, 1, 'stable avatar identifies the card even if ST refreshes its object');
     assert.equal(writes[0][0], 0);
     assert.equal(cards[0].data.extensions.regex_scripts.length, 3);
-    assert.match(ui.root.innerHTML, /Regex 已更新/);
+    assert.match(ui.root.innerHTML, /Regex bóc prompt đã được cập nhật/);
 });

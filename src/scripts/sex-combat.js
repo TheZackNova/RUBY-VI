@@ -1,3 +1,4 @@
+import { nfc } from '../vi-text.js';
 import { registerCardScript } from '../script-registry.js';
 import { ctx, h } from '../env.js';
 import { buildSexCombatDocument } from './sex-combat-view.js';
@@ -83,25 +84,25 @@ export function normalizeSexCombatConfig(input = {}) {
 
 function validate(config) {
     const errors = [];
-    for (const [label, name] of [['启动', config.trigger?.tag], ['角色列表', config.roster?.tag], ['行动', config.actionTag], ['标记', config.marker]]) {
-        if (!TAG.test(String(name || ''))) errors.push(`${label} XML 标签名格式无效`);
+    for (const [label, name] of [['Khởi động', config.trigger?.tag], ['Danh sách nhân vật', config.roster?.tag], ['Hành động', config.actionTag], ['Dấu', config.marker]]) {
+        if (!TAG.test(String(name || ''))) errors.push(`Tên thẻ XML của ${label} sai định dạng`);
     }
-    if (!String(config.trigger?.field || '').trim()) errors.push('启动字段不能为空');
-    if (!String(config.trigger?.value || '').trim()) errors.push('启动值不能为空');
-    if (!String(config.roster?.field || '').trim()) errors.push('角色字段不能为空');
-    if (!['yaml-list', 'json', 'loose'].includes(config.rosterFormat)) errors.push('角色列表格式无效');
-    if (!['trigger', 'report'].includes(config.markerAnchor)) errors.push('请选择启动块或行动报告闭合后插入');
+    if (!String(config.trigger?.field || '').trim()) errors.push('Trường khởi động không được để trống');
+    if (!String(config.trigger?.value || '').trim()) errors.push('Giá trị khởi động không được để trống');
+    if (!String(config.roster?.field || '').trim()) errors.push('Trường nhân vật không được để trống');
+    if (!['yaml-list', 'json', 'loose'].includes(config.rosterFormat)) errors.push('Định dạng danh sách nhân vật không hợp lệ');
+    if (!['trigger', 'report'].includes(config.markerAnchor)) errors.push('Hãy chọn chèn sau khối khởi động hoặc sau khi báo cáo hành động đóng thẻ');
     if ([config.trigger?.tag, config.roster?.tag, config.actionTag].some((name) => String(name).toLowerCase() === String(config.marker).toLowerCase())) {
-        errors.push('标记名不能与解析标签相同');
+        errors.push('Tên dấu không được trùng thẻ cần đọc');
     }
-    if (experience(config.defaultExperience, -1) < 0) errors.push('默认经验必须是非负有限数');
+    if (experience(config.defaultExperience, -1) < 0) errors.push('Kinh nghiệm mặc định phải là số hữu hạn không âm');
     const seen = new Set();
     for (const entry of config.characters || []) {
         const key = normalizeName(entry.name);
-        if (!key) errors.push('角色名不能为空');
-        else if (seen.has(key)) errors.push(`角色重复：${entry.name}`);
+        if (!key) errors.push('Tên nhân vật không được để trống');
+        else if (seen.has(key)) errors.push(`Nhân vật bị trùng: ${entry.name}`);
         seen.add(key);
-        if (experience(entry.experience, -1) < 0) errors.push(`经验无效：${entry.name || '(空名字)'}`);
+        if (experience(entry.experience, -1) < 0) errors.push(`Kinh nghiệm không hợp lệ: ${entry.name || '(tên trống)'}`);
     }
     return errors;
 }
@@ -145,7 +146,8 @@ function scalar(value) {
 
 function field(block, name) {
     if (!block) return { found: false, value: null };
-    const body = maskExamples(block.content).trim();
+    name = nfc(name);
+    const body = maskExamples(nfc(block.content)).trim();
     if (body.startsWith('{')) {
         try {
             const data = JSON.parse(body);
@@ -220,8 +222,8 @@ export function parseSexCombatScene(text, input = {}) {
     const names = roster.found ? rosterNames(roster.value, config.rosterFormat) : null;
     const report = blocks(source, config.actionTag);
     const errors = [];
-    if (!triggerBlock || !trigger.found || typeof trigger.value !== 'string') errors.push('启动块或启动字段缺失、重复或无效');
-    if (names === null) errors.push('角色字段缺失、重复或列表格式无效');
+    if (!triggerBlock || !trigger.found || typeof trigger.value !== 'string') errors.push('Khối hoặc trường khởi động bị thiếu, trùng hoặc không hợp lệ');
+    if (names === null) errors.push('Trường nhân vật bị thiếu, trùng hoặc sai định dạng danh sách');
     const value = trigger.found && typeof trigger.value === 'string' ? String(scalar(trigger.value)).trim() : null;
     const triggered = value === config.trigger.value;
     return {
@@ -254,11 +256,11 @@ export function syncSexCombatMarkers(text, input = {}) {
 }
 
 export function sexCombatLevelName(value) {
-    if (value >= 100) return '魅魔';
-    if (value >= 50) return '老手';
-    if (value >= 25) return '经验';
-    if (value >= 10) return '新手';
-    return '处子';
+    if (value >= 100) return 'Mị ma';
+    if (value >= 50) return 'Lão luyện';
+    if (value >= 25) return 'Có kinh nghiệm';
+    if (value >= 10) return 'Tập sự';
+    return 'Lần đầu';
 }
 
 /** Stable IDs replace only owned entries; unrelated card Regex are untouched. */
@@ -312,19 +314,19 @@ async function installRegex(input, target) {
     const characterId = c?.characterId;
     const character = c?.characters?.[characterId];
     if (characterId === undefined || characterId === null || !character || typeof c?.writeExtensionField !== 'function') {
-        throw new Error('请在支持写回的角色卡聊天中安装 Regex。');
+        throw new Error('Hãy cài Regex trong cuộc trò chuyện của thẻ nhân vật có hỗ trợ ghi lại.');
     }
     if (!target?.avatar || target.avatar !== character.avatar) {
-        throw new Error('角色卡已切换，请在目标角色卡重新安装 Regex。');
+        throw new Error('Thẻ nhân vật đã đổi, hãy cài lại Regex ở đúng thẻ cần dùng.');
     }
     const settings = c.extensionSettings;
-    if (!settings) throw new Error('无法读取 Scoped Regex 授权设置；请在 Regex 扩展设置中手动启用此角色。');
-    if (settings.disabledExtensions?.includes('regex')) throw new Error('Regex 扩展当前已全局禁用，请先在 ST 扩展设置中启用 Regex。');
+    if (!settings) throw new Error('Không đọc được cài đặt cấp quyền Scoped Regex; hãy tự bật nhân vật này trong cài đặt tiện ích Regex.');
+    if (settings.disabledExtensions?.includes('regex')) throw new Error('Tiện ích Regex đang bị tắt toàn cục, hãy bật Regex trong cài đặt tiện ích của ST trước.');
     const scripts = buildSexCombatRegexScripts(character.data?.extensions?.regex_scripts, input);
     await c.writeExtensionField(characterId, 'regex_scripts', scripts);
     const current = ctx();
     if (current?.characters?.[current?.characterId]?.avatar !== target.avatar) {
-        throw new Error('角色卡在写入期间切换，Regex 已写入原角色卡；当前角色未授权，请切回原卡查看。');
+        throw new Error('Thẻ nhân vật đã đổi trong lúc ghi, Regex đã ghi vào thẻ gốc; nhân vật hiện tại chưa được cấp quyền, hãy quay về thẻ gốc để xem.');
     }
     character.data ||= {};
     character.data.extensions ||= {};
@@ -341,31 +343,31 @@ function buildConfigPanel(root, context, current, message = '') {
     const currentContext = ctx();
     const regexReady = isSexCombatRegexReady(currentContext?.characters?.[currentContext?.characterId], currentContext?.extensionSettings, config);
     const input = (id, label, value, type = 'text') => `<label class="form-row"><span class="form-label">${label}</span><input id="${id}" class="w200" type="${type}" ${type === 'number' ? 'min="0" step="any"' : ''} value="${h(value)}"></label>`;
-    root.innerHTML = `<div class="form-section"><div class="form-header blue">通用性斗</div><div class="form-body">
-        <p class="tip">Ruby 状态机负责结算；Scoped Regex 负责渲染消息内小 UI，并从模型 prompt 剥除结束标记。安装时仅授权当前角色的 scoped Regex，不会开启全局禁用的 Regex 扩展。</p>
-        <div id="sc-regex-status" class="status-box ${regexReady ? '' : 'error'}">消息内小 UI 与标记过滤：${regexReady ? '已启用' : '未启用；点击保存并安装 Regex 后生效'}</div>
-        <label class="form-row"><span class="form-label">启用脚本</span><input id="sc-enabled" type="checkbox" ${config.enabled ? 'checked' : ''}></label>
-        <div class="form-header blue">启动判断</div>
-        ${input('sc-trigger-tag', 'XML 标签', config.trigger.tag)}${input('sc-trigger-field', '字段', config.trigger.field)}${input('sc-trigger-value', '启动值', config.trigger.value)}
-        <label class="form-row"><span class="form-label">默认判断蓝灯</span><input id="sc-default-judgment" type="checkbox" ${config.defaultJudgment ? 'checked' : ''}></label>
-        <button type="button" id="sc-judgment" class="btn outline small">${config.defaultJudgment ? '关闭' : '启用'}默认判断蓝灯并保存</button>
-        <p class="tip">蓝灯条目由 RUBY 运行时安装与开关；此处保存 defaultJudgment 配置。</p>
-        <div class="form-header blue">当前角色解析</div>
-        ${input('sc-roster-tag', 'XML 标签', config.roster.tag)}${input('sc-roster-field', '角色字段', config.roster.field)}
-        <label class="form-row"><span class="form-label">列表格式</span><select id="sc-roster-format">${[['yaml-list', 'YAML 列表'], ['json', 'JSON 数组'], ['loose', '逗号 / 分号 / 换行']].map(([value, label]) => `<option value="${value}" ${config.rosterFormat === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-        <p class="tip">YAML 支持带或不带连字符的换行姓名，可加 |服装；JSON 支持字符串数组。重复或未闭合 XML 块不触发。</p>
-        <div class="form-header blue">行动报告与显示标记</div>
-        ${input('sc-action-tag', '行动 XML', config.actionTag)}${input('sc-marker', '标记名称', config.marker)}
-        <label class="form-row"><span class="form-label">首楼条件协议常驻</span><input id="sc-pre-scene-protocol" type="checkbox" ${config.preSceneProtocol ? 'checked' : ''}></label>
-        <p class="tip">默认关闭。开启后，在尚未进入场景时也注入条件申报提醒，帮助首楼输出行动报告；关闭时仅在当局进行中注入申报协议。独立于默认判断蓝灯，修改后保存脚本配置生效。</p>
-        <label class="form-row"><span class="form-label">插入锚点</span><select id="sc-marker-anchor"><option value="report" ${config.markerAnchor === 'report' ? 'selected' : ''}>行动报告闭合后</option><option value="trigger" ${config.markerAnchor === 'trigger' ? 'selected' : ''}>启动 XML 闭合后</option></select></label>
-        <p class="tip">标记独占一行，仅在所选完整锚点后插入；无锚点不插入、不回退。安装时同步隐藏场景、角色与行动 XML 的聊天显示，原文和 prompt 保留。改名后请更新 Regex。</p>
-        <div class="form-header blue">默认经验与角色底账</div>
-        ${input('sc-default-exp', '未登记经验', config.defaultExperience, 'number')}<span id="sc-default-level">${sexCombatLevelName(config.defaultExperience)}</span>
-        <div id="sc-character-list">${config.characters.map((entry, index) => `<div class="form-row" data-character="${index}"><input class="sc-name w200" aria-label="角色名" value="${h(entry.name)}"><input class="sc-exp w120" aria-label="经验次数" type="number" min="0" step="any" value="${entry.experience}"><span class="sc-level">${sexCombatLevelName(entry.experience)}</span><button type="button" class="sc-del btn red small" data-index="${index}">删除</button></div>`).join('') || '<p class="tip">未登记角色默认经验 10，可调整。</p>'}</div>
-        <div class="form-row sc-character-add-row"><input id="sc-character-name" class="w200" aria-label="新增角色名" placeholder="角色名"><input id="sc-character-exp" class="w120" aria-label="新增经验" type="number" min="0" step="any" value="${config.defaultExperience}"><span id="sc-new-level">${sexCombatLevelName(config.defaultExperience)}</span><button type="button" id="sc-character-add" class="btn outline small">添加角色</button></div>
-        <div class="btn-row sc-save-row"><button type="button" id="sc-save" class="btn blue">保存脚本配置</button><button type="button" id="sc-install-regex" class="btn outline">保存并安装 / 更新卡片 Regex</button></div>
-        <div id="sc-feedback" class="status-box" role="status">${h(message || '可连续添加、修改或删除角色，数量不限；完成后点击保存。等级随经验实时显示。')}</div>
+    root.innerHTML = `<div class="form-section"><div class="form-header blue">Tính đấu dùng chung</div><div class="form-body">
+        <p class="tip">Máy trạng thái của Ruby lo phần kết toán; Scoped Regex lo vẽ giao diện nhỏ trong tin nhắn và bóc dấu kết thúc khỏi prompt của mô hình. Khi cài chỉ cấp quyền scoped Regex cho nhân vật hiện tại, không bật tiện ích Regex đang bị tắt toàn cục.</p>
+        <div id="sc-regex-status" class="status-box ${regexReady ? '' : 'error'}">Giao diện nhỏ trong tin nhắn và lọc dấu: ${regexReady ? 'Đã bật' : 'Chưa bật; bấm lưu và cài Regex để có hiệu lực'}</div>
+        <label class="form-row"><span class="form-label">Bật script</span><input id="sc-enabled" type="checkbox" ${config.enabled ? 'checked' : ''}></label>
+        <div class="form-header blue">Điều kiện khởi động</div>
+        ${input('sc-trigger-tag', 'Thẻ XML', config.trigger.tag)}${input('sc-trigger-field', 'Trường', config.trigger.field)}${input('sc-trigger-value', 'Giá trị khởi động', config.trigger.value)}
+        <label class="form-row"><span class="form-label">Đèn xanh dương phán định mặc định</span><input id="sc-default-judgment" type="checkbox" ${config.defaultJudgment ? 'checked' : ''}></label>
+        <button type="button" id="sc-judgment" class="btn outline small">${config.defaultJudgment ? 'Đóng' : 'Bật'} đèn xanh dương phán định mặc định và lưu</button>
+        <p class="tip">Mục đèn xanh dương do RUBY tự cài và bật/tắt khi chạy; ở đây lưu cấu hình defaultJudgment.</p>
+        <div class="form-header blue">Đọc nhân vật hiện tại</div>
+        ${input('sc-roster-tag', 'Thẻ XML', config.roster.tag)}${input('sc-roster-field', 'Trường nhân vật', config.roster.field)}
+        <label class="form-row"><span class="form-label">Định dạng danh sách</span><select id="sc-roster-format">${[['yaml-list', 'Danh sách YAML'], ['json', 'Mảng JSON'], ['loose', 'Dấu phẩy / chấm phẩy / xuống dòng']].map(([value, label]) => `<option value="${value}" ${config.rosterFormat === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+        <p class="tip">YAML nhận tên xuống dòng, có hoặc không có gạch đầu dòng, có thể thêm |trang phục; JSON nhận mảng chuỗi. Khối XML trùng hoặc chưa đóng sẽ không kích hoạt.</p>
+        <div class="form-header blue">Báo cáo hành động và dấu hiển thị</div>
+        ${input('sc-action-tag', 'XML hành động', config.actionTag)}${input('sc-marker', 'Tên dấu', config.marker)}
+        <label class="form-row"><span class="form-label">Luôn bật giao thức điều kiện từ tầng đầu</span><input id="sc-pre-scene-protocol" type="checkbox" ${config.preSceneProtocol ? 'checked' : ''}></label>
+        <p class="tip">Mặc định tắt. Bật thì chưa vào cảnh cũng tiêm lời nhắc khai báo điều kiện, giúp tầng đầu xuất báo cáo hành động; tắt thì chỉ tiêm giao thức khai báo khi ván đang diễn ra. Độc lập với đèn xanh dương phán định mặc định, sửa xong phải lưu cấu hình script.</p>
+        <label class="form-row"><span class="form-label">Điểm neo chèn</span><select id="sc-marker-anchor"><option value="report" ${config.markerAnchor === 'report' ? 'selected' : ''}>Sau khi báo cáo hành động đóng thẻ</option><option value="trigger" ${config.markerAnchor === 'trigger' ? 'selected' : ''}>Sau khi XML khởi động đóng thẻ</option></select></label>
+        <p class="tip">Dấu chiếm một dòng riêng, chỉ chèn sau điểm neo đầy đủ đã chọn; không có điểm neo thì không chèn, không quay về chỗ khác. Khi cài sẽ ẩn luôn XML cảnh, nhân vật và hành động khỏi khung chat, giữ nguyên bản gốc và prompt. Đổi tên xong hãy cập nhật Regex.</p>
+        <div class="form-header blue">Kinh nghiệm mặc định và sổ nhân vật</div>
+        ${input('sc-default-exp', 'Kinh nghiệm khi chưa ghi nhận', config.defaultExperience, 'number')}<span id="sc-default-level">${sexCombatLevelName(config.defaultExperience)}</span>
+        <div id="sc-character-list">${config.characters.map((entry, index) => `<div class="form-row" data-character="${index}"><input class="sc-name w200" aria-label="Tên nhân vật" value="${h(entry.name)}"><input class="sc-exp w120" aria-label="Số kinh nghiệm" type="number" min="0" step="any" value="${entry.experience}"><span class="sc-level">${sexCombatLevelName(entry.experience)}</span><button type="button" class="sc-del btn red small" data-index="${index}">Xoá</button></div>`).join('') || '<p class="tip">Nhân vật chưa ghi nhận mặc định có 10 kinh nghiệm, có thể chỉnh.</p>'}</div>
+        <div class="form-row sc-character-add-row"><input id="sc-character-name" class="w200" aria-label="Tên nhân vật thêm mới" placeholder="Tên nhân vật"><input id="sc-character-exp" class="w120" aria-label="Kinh nghiệm thêm mới" type="number" min="0" step="any" value="${config.defaultExperience}"><span id="sc-new-level">${sexCombatLevelName(config.defaultExperience)}</span><button type="button" id="sc-character-add" class="btn outline small">Thêm nhân vật</button></div>
+        <div class="btn-row sc-save-row"><button type="button" id="sc-save" class="btn blue">Lưu cấu hình script</button><button type="button" id="sc-install-regex" class="btn outline">Lưu và cài / cập nhật Regex của thẻ</button></div>
+        <div id="sc-feedback" class="status-box" role="status">${h(message || 'Có thể thêm, sửa hoặc xoá liên tục, không giới hạn số nhân vật; xong thì bấm lưu. Cấp độ hiển thị theo kinh nghiệm.')}</div>
     </div></div>`;
 
     const value = (id) => root.querySelector(`#${id}`).value.trim();
@@ -390,17 +392,17 @@ function buildConfigPanel(root, context, current, message = '') {
     async function saveDraft(draft, withRegex = false) {
         if (saving) return;
         const errors = validate(draft);
-        if (errors.length) { feedback(errors.join('；'), true); return; }
+        if (errors.length) { feedback(errors.join('; '), true); return; }
         saving = true;
         try {
             const c = withRegex ? ctx() : null;
             const target = { avatar: c?.characters?.[c?.characterId]?.avatar };
             const next = normalizeSexCombatConfig(draft);
             const result = await context.save((scriptConfig) => { Object.assign(scriptConfig, next); });
-            if (result === false || result?.ok === false) throw new Error(result?.errors?.join('；') || result?.message || '配置保存失败');
+            if (result === false || result?.ok === false) throw new Error(result?.errors?.join('; ') || result?.message || 'Lưu cấu hình thất bại');
             if (withRegex) await installRegex(next, target);
-            buildConfigPanel(root, context, next, withRegex ? '配置已保存，面板显示与 prompt 剥除 Regex 已更新。' : '脚本配置已保存。');
-        } catch (error) { feedback(`${withRegex ? '保存 / 安装' : '保存'}失败：${error?.message || error}`, true); }
+            buildConfigPanel(root, context, next, withRegex ? 'Đã lưu cấu hình, Regex hiển thị bảng và Regex bóc prompt đã được cập nhật.' : 'Đã lưu cấu hình script.');
+        } catch (error) { feedback(`${withRegex ? 'Lưu / cài' : 'Lưu'} thất bại: ${error?.message || error}`, true); }
         finally { saving = false; }
     }
     root.querySelector('#sc-save').addEventListener('click', () => saveDraft(readForm()));
@@ -411,33 +413,33 @@ function buildConfigPanel(root, context, current, message = '') {
         return saveDraft(draft);
     });
     root.querySelector('#sc-default-judgment').addEventListener('change', () => {
-        root.querySelector('#sc-judgment').textContent = `${checked('sc-default-judgment') ? '关闭' : '启用'}默认判断蓝灯并保存`;
+        root.querySelector('#sc-judgment').textContent = `${checked('sc-default-judgment') ? 'Đóng' : 'Bật'} đèn xanh dương phán định mặc định và lưu`;
     });
     root.querySelector('#sc-character-add').addEventListener('click', () => {
         const draft = readForm();
         draft.characters.push({ name: value('sc-character-name'), experience: value('sc-character-exp') });
         const errors = validate(draft);
-        if (errors.length) { feedback(errors.join('；'), true); return; }
-        buildConfigPanel(root, context, draft, `已添加角色，共 ${draft.characters.length} 名；尚未保存，请完成编辑后点击保存。`);
+        if (errors.length) { feedback(errors.join('; '), true); return; }
+        buildConfigPanel(root, context, draft, `Đã thêm nhân vật, tổng ${draft.characters.length}; chưa lưu, hãy sửa xong rồi bấm lưu.`);
     });
     root.querySelectorAll('.sc-del').forEach((button) => button.addEventListener('click', () => {
         const draft = readForm();
         draft.characters.splice(Number(button.dataset.index), 1);
-        buildConfigPanel(root, context, draft, `已删除角色，剩余 ${draft.characters.length} 名；尚未保存。`);
+        buildConfigPanel(root, context, draft, `Đã xoá nhân vật, còn ${draft.characters.length}; chưa lưu.`);
     }));
     root.querySelectorAll('[data-character]').forEach((row) => row.querySelector('.sc-exp').addEventListener('input', (event) => {
-        row.querySelector('.sc-level').textContent = experience(event.target.value, -1) < 0 ? '无效经验' : sexCombatLevelName(Number(event.target.value));
+        row.querySelector('.sc-level').textContent = experience(event.target.value, -1) < 0 ? 'Kinh nghiệm không hợp lệ' : sexCombatLevelName(Number(event.target.value));
     }));
     for (const [id, label] of [['sc-default-exp', 'sc-default-level'], ['sc-character-exp', 'sc-new-level']]) {
         root.querySelector(`#${id}`).addEventListener('input', () => {
-            root.querySelector(`#${label}`).textContent = experience(value(id), -1) < 0 ? '无效经验' : sexCombatLevelName(Number(value(id)));
+            root.querySelector(`#${label}`).textContent = experience(value(id), -1) < 0 ? 'Kinh nghiệm không hợp lệ' : sexCombatLevelName(Number(value(id)));
         });
     }
 }
 
 registerCardScript({
     id: SCRIPT_ID,
-    name: '通用性斗',
-    description: '场景触发、角色列表、情潮面板标记、默认判断蓝灯与经验底账。',
+    name: 'Tính đấu dùng chung',
+    description: 'Kích hoạt theo cảnh, danh sách nhân vật, dấu bảng tình triều, đèn xanh dương phán định mặc định và sổ kinh nghiệm.',
     render(root, context) { buildConfigPanel(root, context); },
 });
