@@ -34,6 +34,7 @@ const ui = {
     tasks: [],
     nextTaskId: 1,
     tags: [],
+    excludeTags: [],
     jailbreakItems: [],
     scannedKeys: [],
     promptEntries: null, // null = chưa đọc worldbook của thẻ hiện tại
@@ -212,6 +213,7 @@ function refreshAll({ refreshScripts = false } = {}) {
     ui.jailbreakItems = loadJailbreakItemsGlobal(data);
     renderJailbreakItems();
     ui.tags = [...(data.customContentTags || [])];
+    ui.excludeTags = config.getGlobalExcludeTags();
     renderTagsList();
     renderSummaryProviders(data);
     void archive.ensureArchiveTab();
@@ -528,6 +530,20 @@ function buildShellHtml() {
                             </div>
                             <div id="ra_tags_list" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;padding:10px;background:var(--ra-tone-plain);border:1px solid var(--ra-border-strong);border-radius:3px;margin-top:10px;"></div>
                             <div class="tip">Thẻ chính văn có sẵn: game, content, maintext, text, body, message. Gặp khối &lt;game&gt; đầy đủ thì ưu tiên chỉ lấy chính văn trong khối, không cần thêm tay; các trường hợp khác thì thẻ tuỳ chỉnh được ưu tiên hơn thẻ mặc định. Thêm xong phải bấm “Lưu thẻ” mới có hiệu lực.</div>
+                        </div>
+                    </div>
+                    <div class="form-section">
+                        <div class="form-header red">■ Thẻ loại trừ (dùng chung)</div>
+                        <div class="form-body">
+                            <div class="form-row" style="border-bottom:none;">
+                                <span class="form-label">Loại trừ thẻ</span>
+                                <span class="form-value" style="display:flex;gap:8px;">
+                                    <input id="ra_new_exclude_tag_input" class="w200" placeholder="Ví dụ: imgthink, image">
+                                    <button id="ra_add_exclude_tag_btn" class="btn green small">➕ Thêm</button>
+                                </span>
+                            </div>
+                            <div id="ra_exclude_tags_list" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;padding:10px;background:var(--ra-tone-plain);border:1px solid var(--ra-border-strong);border-radius:3px;margin-top:10px;"></div>
+                            <div class="tip">RUBY bỏ cả thẻ lẫn nội dung bên trong trước khi đọc chính văn. Áp dụng cho mọi thẻ nhân vật, mọi nhiệm vụ và đạo diễn; “Lọc thẻ” riêng của từng nhiệm vụ vẫn chạy thêm sau đó. Nhập được nhiều thẻ cách nhau bằng dấu phẩy, không cần dấu &lt; &gt;. Tin nhắn trong khung trò chuyện không bị sửa. Thêm xong phải bấm “Lưu thẻ” mới có hiệu lực.</div>
                         </div>
                     </div>
                     <div class="btn-row"><button id="ra_tags_save" class="btn red">💾 Lưu thẻ</button></div>
@@ -2310,47 +2326,76 @@ function wireJailbreakControls() {
     });
 }
 
-function renderTagsList() {
-    const el = $('ra_tags_list');
+const BUILTIN_CONTENT_TAGS = ['game', 'content', 'maintext', 'text', 'body', 'message'];
+
+function renderTagChips(elId, list, emptyText) {
+    const el = $(elId);
     if (!el) return;
-    if (ui.tags.length === 0) {
-        el.innerHTML = '<span style="color:var(--ra-text);font-size:14px;">Chưa có thẻ tuỳ chỉnh</span>';
+    if (list.length === 0) {
+        el.innerHTML = `<span style="color:var(--ra-text);font-size:14px;">${h(emptyText)}</span>`;
         return;
     }
-    el.innerHTML = ui.tags.map((tag, idx) => `
+    el.innerHTML = list.map((tag, idx) => `
         <span class="custom-tag">&lt;${h(tag)}&gt;<button data-idx="${idx}" title="Xoá">✕</button></span>
     `).join('');
     el.querySelectorAll('.custom-tag button').forEach((btn) => {
         on(btn, 'click', () => {
             const idx = parseInt(btn.dataset.idx, 10);
-            if (!isNaN(idx) && idx >= 0 && idx < ui.tags.length) {
-                const removed = ui.tags.splice(idx, 1)[0];
+            if (!isNaN(idx) && idx >= 0 && idx < list.length) {
+                const removed = list.splice(idx, 1)[0];
                 renderTagsList();
-                window.toastr?.info?.(`Đã gỡ thẻ: <${removed}>`);
+                window.toastr?.info?.(`Đã gỡ thẻ: <${removed}>. Bấm “Lưu thẻ” để áp dụng`);
             }
         });
     });
 }
 
+function renderTagsList() {
+    renderTagChips('ra_tags_list', ui.tags, 'Chưa có thẻ tuỳ chỉnh');
+    renderTagChips('ra_exclude_tags_list', ui.excludeTags, 'Chưa loại trừ thẻ nào');
+}
+
+/** Nhận một hoặc nhiều tên thẻ, có hay không có dấu < > đều được. */
+function parseTagInput(value) {
+    return [...new Set(nfc(value).toLowerCase().split(/[\s,;，、]+/).map((t) => t.replace(/^<?\/?|\/?>?$/g, '')).filter(Boolean))];
+}
+
 function wireTagControls() {
-    const addTag = () => {
-        const tag = nfc($('ra_new_tag_input')?.value).trim().toLowerCase();
-        if (!tag) { window.toastr?.warning?.('Hãy nhập tên thẻ'); return; }
-        if (!/^\p{L}[\p{L}\p{N}_-]*$/u.test(tag)) {
-            window.toastr?.warning?.('Tên thẻ chỉ được gồm chữ cái (có dấu cũng được), chữ số, gạch dưới và gạch nối');
-            return;
-        }
-        if (ui.tags.includes(tag)) { window.toastr?.warning?.('Thẻ đã tồn tại'); return; }
-        ui.tags.push(tag);
-        $('ra_new_tag_input').value = '';
-        renderTagsList();
-        window.toastr?.success?.(`Đã thêm thẻ: <${tag}>`);
+    const wireAdd = (inputId, buttonId, getList, conflict) => {
+        const add = () => {
+            const input = $(inputId);
+            const tags = parseTagInput(input?.value);
+            if (tags.length === 0) { window.toastr?.warning?.('Hãy nhập tên thẻ'); return; }
+            const list = getList();
+            const added = [];
+            const rejected = [];
+            for (const tag of tags) {
+                const reason = !/^\p{L}[\p{L}\p{N}_-]*$/u.test(tag)
+                    ? 'tên thẻ chỉ được gồm chữ cái (có dấu cũng được), chữ số, gạch dưới và gạch nối'
+                    : (list.includes(tag) ? 'thẻ đã tồn tại' : conflict(tag));
+                if (reason) {
+                    rejected.push(tag);
+                    window.toastr?.warning?.(`Không thêm “${h(tag)}”: ${reason}`);
+                } else {
+                    list.push(tag);
+                    added.push(tag);
+                }
+            }
+            input.value = rejected.join(', ');
+            renderTagsList();
+            if (added.length) window.toastr?.success?.(`Đã thêm thẻ: ${added.join(', ')}. Bấm “Lưu thẻ” để áp dụng`);
+        };
+        on($(buttonId), 'click', add);
+        on($(inputId), 'keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); add(); }
+        });
     };
-    on($('ra_add_tag_btn'), 'click', addTag);
-    on($('ra_new_tag_input'), 'keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); addTag(); }
-    });
+    wireAdd('ra_new_tag_input', 'ra_add_tag_btn', () => ui.tags,
+        (tag) => (ui.excludeTags.includes(tag) ? 'thẻ đang nằm trong danh sách loại trừ' : ''));
+    wireAdd('ra_new_exclude_tag_input', 'ra_add_exclude_tag_btn', () => ui.excludeTags,
+        (tag) => (BUILTIN_CONTENT_TAGS.includes(tag) || ui.tags.includes(tag) ? 'đây là thẻ chứa chính văn, loại trừ thì RUBY không còn gì để đọc' : ''));
     on($('ra_tags_save'), 'click', () => {
+        config.saveUi({ excludeTags: [...ui.excludeTags] });
         withConfigData((d) => { d.customContentTags = [...ui.tags]; });
         window.toastr?.success?.('Đã lưu cài đặt thẻ');
     });

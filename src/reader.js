@@ -80,8 +80,28 @@ export function findAiReplyIndexByOrdinal(chatArr, ord) {
     return -1;
 }
 
-export function extractContent(mes, customTags = []) {
+/** Phần trong ngoặc của thẻ mở; không nhận thẻ tự đóng <x/> để khỏi nuốt chữ tới thẻ đóng kế tiếp. */
+const OPEN_TAG_TAIL = '(?:\\s(?:[^>]*[^>/])?)?';
+
+/** Bỏ trọn các khối <thẻ>…</thẻ> đã liệt kê (cả thẻ tự đóng). Thẻ mở không có thẻ đóng thì giữ nguyên. */
+export function stripTagBlocks(text, tags = []) {
+    if (!text || !Array.isArray(tags) || tags.length === 0) return text;
+    let out = String(text);
+    for (const raw of tags) {
+        const tag = String(raw || '').trim();
+        if (!tag) continue;
+        const name = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        out = out
+            .replace(new RegExp(`[ \\t]*<${name}(?:\\s[^>]*)?/>[ \\t]*\\n?`, 'gi'), '\n')
+            .replace(new RegExp(`[ \\t]*<${name}${OPEN_TAG_TAIL}>[\\s\\S]*?<\\/${name}\\s*>[ \\t]*\\n?`, 'gi'), '\n');
+    }
+    return out === String(text) ? text : out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** excludeTags: thẻ loại trừ dùng chung, bỏ TRƯỚC khi tìm thẻ chính văn. */
+export function extractContent(mes, customTags = [], excludeTags = []) {
     if (!mes) return '';
+    mes = stripTagBlocks(mes, excludeTags);
     const defaultTags = ['content', 'maintext', 'text', 'body', 'message'];
     const contentTags = ['game', ...customTags, ...defaultTags];
     for (const tag of contentTags) {
@@ -246,7 +266,7 @@ export function incrementalRead(taskKey, customTags = [], options = {}) {
         const m = liveChat[i];
         if (!isReadableMsg(m)) continue;
         const role = isUserMsg(m) ? '{{user}}' : (m.name || charName);
-        let text = extractContent(m.mes || '', customTags);
+        let text = extractContent(m.mes || '', customTags, options.excludeTags);
         text = cleanText(text);
         // 专注阅读（skim）：每层只保留首 head 字 + 尾 tail 字——导演排期不需要全文，其他参考照旧
         if (options.skim && Number.isFinite(options.skim.head) && options.skim.head >= 0 && text.length > (options.skim.head || 0) + (options.skim.tail || 0)) {
@@ -265,7 +285,7 @@ export function incrementalRead(taskKey, customTags = [], options = {}) {
 }
 
 /** 读取一段楼层序数区间 [fromOrdinal, toOrdinal] 的原始正文（与增量阅读同格式） */
-export function readFloorsRange(fromOrdinal, toOrdinal, customTags = []) {
+export function readFloorsRange(fromOrdinal, toOrdinal, customTags = [], excludeTags = []) {
     const c = ctx();
     const liveChat = c?.chat || [];
     const charName = c?.name2 || c?.characters?.[c?.characterId]?.name || 'nhân vật';
@@ -283,7 +303,7 @@ export function readFloorsRange(fromOrdinal, toOrdinal, customTags = []) {
         if (ord > toOrdinal) break;
         if (!isReadableMsg(m)) continue;
         const role = isUserMsg(m) ? '{{user}}' : (m.name || charName);
-        let text = extractContent(m.mes || '', customTags);
+        let text = extractContent(m.mes || '', customTags, excludeTags);
         text = cleanText(text);
         if (text) lines.push(`【${role}】${text}`);
     }
@@ -980,14 +1000,7 @@ export function applyTaskTagFilter(text, taskConfig) {
             : []);
     if (!text || tags.length === 0 || (mode !== 'include' && mode !== 'exclude')) return text;
     const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (mode === 'exclude') {
-        let out = text;
-        for (const t of tags) {
-            const re = new RegExp(`[ \\t]*<${esc(t)}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${esc(t)}>[ \\t]*\\n?`, 'gi');
-            out = out.replace(re, '\n');
-        }
-        return out.replace(/\n{3,}/g, '\n\n').trim();
-    }
+    if (mode === 'exclude') return stripTagBlocks(text, tags);
     // include：收集全部命中（按位置排序后拼接）
     const found = [];
     for (const t of tags) {

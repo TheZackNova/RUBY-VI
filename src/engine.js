@@ -539,7 +539,7 @@ export function clearDirectorPlan() {
 
 /** 总结替代（普通任务与导演共用）：书签→总结边界之间的楼层换为总结文本，边界之后保持原文。
  *  只改 inc.text（分析素材），关键词扫描、楼层计数与书签均不受影响 */
-function applySummaryReplacement(c, inc, providerSummary, customTags = []) {
+function applySummaryReplacement(c, inc, providerSummary, customTags = [], excludeTags = []) {
     if (!providerSummary) return;
     const boundaryOrdinal = reader.ordinalForIndex(c.chat, providerSummary.boundary);
     if (boundaryOrdinal >= inc.startFloor) {
@@ -547,7 +547,7 @@ function applySummaryReplacement(c, inc, providerSummary, customTags = []) {
         const sections = [];
         sections.push(`【${providerSummary.label} (bản cô đọng thay cho phần đã tóm tắt từ tầng ${inc.startFloor} đến ${summarizedUpTo}, dùng làm tư liệu phân tích)】\n${providerSummary.text}`);
         if (boundaryOrdinal < inc.endFloor) {
-            const rawPart = reader.readFloorsRange(boundaryOrdinal + 1, inc.endFloor, customTags);
+            const rawPart = reader.readFloorsRange(boundaryOrdinal + 1, inc.endFloor, customTags, excludeTags);
             if (rawPart.text) {
                 sections.push(`【Chính văn lần này (phần mới, tầng ${boundaryOrdinal + 1} đến tầng ${inc.endFloor}, tổng ${rawPart.count} tầng)】\n${rawPart.text}`);
             }
@@ -840,7 +840,7 @@ export async function forceRun(kind, taskId, options = {}) {
  * 成功后计划写入聊天元数据（tick 查表唤醒）+ 聊天世界书计划条目（保持关闭），并轮转近5周期历史。
  */
 async function runDirectorTask(d, ctxObj) {
-    const { cfgData, preset, charBook, chatBook, referencePool, referenceValues, providerSummary, customTags, apiCfg, genParams, chatIdAtStart, characterIdAtStart, metadataAtStart, groupIdAtStart, ignoreLatest } = ctxObj;
+    const { cfgData, preset, charBook, chatBook, referencePool, referenceValues, providerSummary, customTags, excludeTags, apiCfg, genParams, chatIdAtStart, characterIdAtStart, metadataAtStart, groupIdAtStart, ignoreLatest } = ctxObj;
     const c = ctx();
     const dirCfg = d.config;
     const L = dirCfg.cycleLength;
@@ -875,17 +875,17 @@ async function runDirectorTask(d, ctxObj) {
         : null;
 
     // 增量正文（导演独立书签）；手动执行时书签已推进会导致空读，重置重读
-    let inc = reader.incrementalRead('director', customTags, { noWindowLimit: !!providerSummary, ignoreLatest, skim });
+    let inc = reader.incrementalRead('director', customTags, { noWindowLimit: !!providerSummary, ignoreLatest, skim, excludeTags });
     if (inc.count === 0 || !inc.text) {
         if (d.source === 'force') {
             reader.resetBookmark('director');
-            inc = reader.incrementalRead('director', customTags, { noWindowLimit: !!providerSummary, ignoreLatest, skim });
+            inc = reader.incrementalRead('director', customTags, { noWindowLimit: !!providerSummary, ignoreLatest, skim, excludeTags });
             log(`director force run: bookmark reset, re-reading ${inc.count} floors`);
         } else {
             log('director: no new floors since last run (bookmark at current), scheduling with empty context');
         }
     }
-    applySummaryReplacement(c, inc, providerSummary, customTags);
+    applySummaryReplacement(c, inc, providerSummary, customTags, excludeTags);
     const contextText = reader.capText(inc.text, cfgData.unlimitedInputChars ? Infinity : undefined).text;
 
     // 任务清单：id+名称必发；简介手写优先，否则从提示词条目自动提取约200字切面
@@ -1084,6 +1084,7 @@ export async function runPipeline(taskBatch) {
     // 生成参数默认不启用：未开启时传空对象，主API沿用酒馆预设采样、自定义端点沿用服务商默认
     const genParams = cfgData.gen?.enabled === true ? cfgData.gen : {};
     const customTags = cfgData.customContentTags || [];
+    const excludeTags = config.getGlobalExcludeTags();
     const charName = cfgData.charName || c.name2 || c.characters?.[c.characterId]?.name || 'nhân vật';
     const apiCfg = config.getApiConfig();
 
@@ -1196,7 +1197,7 @@ export async function runPipeline(taskBatch) {
     if (taskBatch.length === 1 && taskBatch[0].type === 'director') {
         const result = await runDirectorTask(taskBatch[0], {
             cfgData, preset, charBook, chatBook, referencePool, referenceValues,
-            providerSummary, customTags, apiCfg, genParams, chatIdAtStart, characterIdAtStart,
+            providerSummary, customTags, excludeTags, apiCfg, genParams, chatIdAtStart, characterIdAtStart,
             metadataAtStart, groupIdAtStart, ignoreLatest,
         });
         if (result) runResults.push(result);
@@ -1219,14 +1220,14 @@ export async function runPipeline(taskBatch) {
 
                 log(`task ${taskIndex + 1}/${taskBatch.length}: ${taskDisplayName} (${current.source})`);
 
-                let inc = reader.incrementalRead(bmKey, customTags, { noWindowLimit: !!providerSummary, ignoreLatest });
+                let inc = reader.incrementalRead(bmKey, customTags, { noWindowLimit: !!providerSummary, ignoreLatest, excludeTags });
                 log(`incremental read: floors ${inc.startFloor}-${inc.endFloor} (${inc.count} floors, ${(inc.text || '').length} chars)${ignoreLatest ? ' [bỏ qua tầng mới nhất]' : ''}`);
 
                 if (inc.count === 0 || !inc.text) {
                     // force/manual 或导演计划重触发（重新生成的楼层内容变化）：重置书签重读该楼层
                     if (current.source === 'force' || current.source === 'director' || current.source === 'manual') {
                         reader.resetBookmark(bmKey);
-                        inc = reader.incrementalRead(bmKey, customTags, { noWindowLimit: !!providerSummary, ignoreLatest });
+                        inc = reader.incrementalRead(bmKey, customTags, { noWindowLimit: !!providerSummary, ignoreLatest, excludeTags });
                         log(`bookmark reset, re-reading ${inc.count} floors (${current.source})`);
                         if (inc.count === 0 || !inc.text) {
                             warn(`skip ${taskDisplayName}: no readable text in chat`);
@@ -1253,7 +1254,7 @@ export async function runPipeline(taskBatch) {
                     log(`keyword scan hit: ${keywordScan.matched.join(', ')}`);
                 }
 
-                applySummaryReplacement(c, inc, providerSummary, customTags);
+                applySummaryReplacement(c, inc, providerSummary, customTags, excludeTags);
 
                 // 任务级标签过滤（v3）：readTagMode='include' 只读列出标签内容（解包），'exclude' 剥除列出标签块；
                 // 未配置则原文。过滤在截断之前——让字符上限吃在过滤后的有效文本上。

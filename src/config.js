@@ -132,6 +132,8 @@ const makeDefaultUi = () => ({
     pureManualRun: false,
     // 忽略最新一层：读取时最新AI回复（及其后用户消息）不读不计数——防当层输出截断/失败仍被计入书签
     ignoreLatestFloor: false,
+    // Thẻ loại trừ dùng chung cho mọi thẻ nhân vật và mọi nhiệm vụ
+    excludeTags: [],
 });
 
 /** 悬浮球尺寸取值范围：当前悬浮窗 60px 为上限，可逐步缩小 */
@@ -668,6 +670,14 @@ export function deleteApiProfile(id) {
 export function getUi() {
     const store = getSettings();
     return store ? { ...makeDefaultUi(), ...store.ui } : makeDefaultUi();
+}
+
+/** Thẻ loại trừ dùng chung: lưu ở cài đặt extension, áp dụng cho mọi thẻ nhân vật và mọi nhiệm vụ. */
+export function getGlobalExcludeTags() {
+    const tags = getUi().excludeTags;
+    return Array.isArray(tags)
+        ? [...new Set(tags.filter((t) => typeof t === 'string').map((t) => t.trim()).filter(Boolean))]
+        : [];
 }
 
 export function saveUi(patch = {}) {
